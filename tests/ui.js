@@ -110,10 +110,15 @@ function expect(cond,msg){if(!cond)throw new Error(msg);}
       expect(await js('document.querySelectorAll(".prow").length===M.P&&document.querySelectorAll(".c.free.lo").length>0'),'fel antal rader eller saknar långledighet');
       await js('document.querySelector("#modeSeg [data-mode=rattvisa]").click()');
       const ft=await js('document.getElementById("schemaView").innerText');
-      expect(ft.includes('Fördelning mellan kollegor')&&ft.includes('Sammanlagd balans per person')&&/Lika för alla|Så jämnt det går/.test(ft),'rättvisevyn saknar innehåll');
+      expect(ft.includes('Jämför dig själv med dina kollegor')&&ft.includes('Det viktigaste i schemat')&&ft.includes('Alla kollegor')&&/Lika för alla|Så jämnt det går/.test(ft),'rättvisevyn saknar innehåll');
       expect(await js('document.querySelectorAll(".ftbl tbody tr").length===M.P'),'rättvisetabellen visar inte alla personer');
-      await js('document.querySelector("[data-fsort=name]").click()');
-      expect(await js('fairSort==="name"'),'sortering i rättvisetabellen fungerade inte');
+      await js('{const s=document.getElementById("fairMe");s.value="0";s.dispatchEvent(new Event("change",{bubbles:true}));}');
+      expect(await js('document.querySelectorAll(".fme-tile").length===6'),'personlig jämförelse visade inte 6 kort');
+      await js('{const i=document.getElementById("fairSearch");i.value=M.staff[0].name;i.dispatchEvent(new Event("input",{bubbles:true}));}');
+      expect(await js('document.querySelectorAll(".ftbl tbody tr").length>=1&&document.querySelectorAll(".ftbl tbody tr").length<M.P'),'sökning i rättvisetabellen filtrerade inte');
+      await js('{const i=document.getElementById("fairSearch");i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));}');
+      await js('document.querySelector("[data-fsort=burden]").click()');
+      expect(await js('fairSort==="burden"'),'sortering i rättvisetabellen fungerade inte');
       await js('document.querySelector("#modeSeg [data-mode=vecka]").click()');});
     await step('Inställningar: bemanningskurvan visas, en tid läggs till och ångras',async()=>{
       await js('document.querySelector("#mainNav [data-tab=regler]").click()');

@@ -244,23 +244,62 @@ table.wt{border-collapse:separate;border-spacing:0;width:100%;min-width:780px;fo
 /* rättvisevy */
 .ssub .fjump{margin-left:auto;color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:7px}
 .ssub .fjump:hover{background:var(--accent-tint)}
-.fhero{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);padding:18px 20px;display:flex;flex-direction:column;gap:14px}
-.fhero-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.fscore{width:68px;height:68px;border-radius:50%;background:var(--ok-tint);color:var(--ok);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ok) 28%,transparent)}
+.fhero{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.fhero-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.fscore{width:64px;height:64px;border-radius:50%;background:var(--ok-tint);color:var(--ok);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ok) 28%,transparent)}
 .fscore.warn{background:var(--warn-tint);color:var(--warn);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--warn) 28%,transparent)}
-.fscore b{font-size:22px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.fscore b{font-size:21px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .fscore span{font-size:10px;font-weight:600;opacity:.85;margin-top:2px}
 .fhero-txt{flex:1 1 320px;display:flex;flex-direction:column;gap:4px}
-.fhero-txt h2{font-size:17px}
-.fhero-txt p{font-size:13px;color:var(--muted)}
-.fpills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.fpill{background:var(--surface-2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
-.fpill span{font-size:11.5px;font-weight:600;color:var(--muted)}
-.fpill b{font-size:13px;font-weight:550;color:var(--ink)}
-.fcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
-.fcard-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.fcard-h h3{font-size:15px}
-.fcard-h p{font-size:12.5px;color:var(--muted)}
+.fhero-txt h2{font-size:18px;letter-spacing:-.02em}
+.fhero-txt p{font-size:13.5px;color:var(--muted);line-height:1.5}
+.feq-wrap{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.feq-lab{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--ok)}
+.feq-strip{display:flex;flex-wrap:wrap;gap:7px}
+.feq-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ok-tint);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 24%,transparent);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:550}
+.fme{background:var(--surface);border:1.5px solid color-mix(in srgb,var(--accent) 26%,var(--line));border-radius:12px;box-shadow:var(--shadow-sm);padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.fme-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fme-top h3{font-size:15.5px}
+.fme-ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fme-sel{height:36px;min-width:230px;padding:0 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);font-size:13.5px;font-weight:500;color:var(--ink)}
+.fme-sel:focus{outline:2px solid var(--accent);outline-offset:1px}
+.fme-hint{font-size:13px;color:var(--muted);line-height:1.45}
+.fme-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.fme-who{display:flex;align-items:center;gap:10px}
+.fme-who b{font-size:14.5px;display:block}
+.fme-who small{font-size:12.5px;color:var(--muted)}
+.fme-verdict{font-size:13px;color:var(--ink-2);margin-top:2px}
+.fme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fme-tile{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;display:flex;flex-direction:column;gap:3px}
+.fme-tile.ok{background:var(--ok-tint);border-color:color-mix(in srgb,var(--ok) 24%,transparent)}
+.fme-tile.warn{background:var(--warn-tint);border-color:color-mix(in srgb,var(--warn) 24%,transparent)}
+.fme-tile span{font-size:11.5px;font-weight:600;color:var(--muted)}
+.fme-tile b{font-size:15px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.fme-tile small{font-size:12px;color:var(--ink-2)}
+.fme-tile.ok small{color:var(--ok);font-weight:550}
+.fme-tile.warn small{color:var(--warn);font-weight:550}
+.fcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.fcard-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fcard-h h3{font-size:15.5px}
+.fcard-h p{font-size:13px;color:var(--muted)}
+.fsimple{display:flex;flex-direction:column}
+.fsrow{display:flex;flex-direction:column;gap:8px;padding:13px 0;border-bottom:1px solid var(--line)}
+.fsrow:first-child{padding-top:2px}
+.fsrow:last-child{border-bottom:0;padding-bottom:2px}
+.fshead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.fshead b{font-size:14px;font-weight:600;color:var(--ink)}
+.fssum{font-size:13px;color:var(--ink-2);line-height:1.45}
+.fdetails{border-top:1px solid var(--line);padding-top:12px;margin-top:2px}
+.fdetails summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent);list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 8px;margin-left:-8px;border-radius:7px}
+.fdetails summary::-webkit-details-marker{display:none}
+.fdetails summary:hover{background:var(--accent-tint)}
+.fdetails summary::before{content:"▸";font-size:11px;transition:transform .15s}
+.fdetails[open] summary::before{transform:rotate(90deg)}
+.fdetails-body{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.fsearch{height:34px;width:220px;padding:0 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);font-size:13px;color:var(--ink)}
+.fsearch:focus{outline:2px solid var(--accent);outline-offset:1px}
+.fme-btn{font-size:11.5px;font-weight:550;color:var(--accent);padding:3px 8px;border-radius:6px;background:var(--accent-tint);white-space:nowrap}
+.fme-btn:hover{filter:brightness(.95)}
 .fcat{font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);padding-top:8px;border-top:1px solid var(--line)}
 .fcat:first-of-type{border-top:0;padding-top:0}
 .fdist{display:flex;flex-direction:column}
@@ -268,16 +307,16 @@ table.wt{border-collapse:separate;border-spacing:0;width:100%;min-width:780px;fo
 .frow-d:last-child{border-bottom:0}
 .flab{display:flex;flex-direction:column;gap:1px;min-width:0}
 .flab b{font-size:13px;font-weight:550}
-.flab span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fbuckets{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.fbuck{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.flab span{font-size:11.5px;color:var(--muted);line-height:1.35}
+.fbuckets{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.fbuck{display:inline-flex;align-items:center;gap:7px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12.5px;font-variant-numeric:tabular-nums}
 .fbuck.opt{background:var(--ok-tint);border-color:color-mix(in srgb,var(--ok) 25%,transparent)}
 .fbuck b{font-weight:650;color:var(--ink)}
 .fbuck .fbar{display:inline-block;height:7px;border-radius:4px;background:var(--accent);min-width:6px}
 .fbuck.opt .fbar{background:var(--ok)}
-.fbuck .fcnt{color:var(--muted);font-size:11.5px}
-.fdots{display:inline-flex;gap:3px;align-items:center}
-.fdot{width:8px;height:8px;border-radius:50%;background:var(--accent);opacity:.85;transition:transform .1s}
+.fbuck .fcnt{color:var(--muted);font-size:12px}
+.fdots{display:inline-flex;gap:3.5px;align-items:center}
+.fdot{width:9px;height:9px;border-radius:50%;background:var(--accent);opacity:.85;transition:transform .1s}
 .fbuck.opt .fdot{background:var(--ok)}
 .fdot:hover{transform:scale(1.45);opacity:1}
 .frange{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%}
@@ -288,33 +327,34 @@ table.wt{border-collapse:separate;border-spacing:0;width:100%;min-width:780px;fo
 .frbar.opt{background:var(--ok)}
 .frbar:hover{opacity:1;transform:translateX(-50%) scaleX(1.35)}
 .fopt{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
-.fbadge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.fbadge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap}
 .fbadge.ok{background:var(--ok-tint);color:var(--ok)}
 .fbadge.mid{background:var(--surface-2);color:var(--ink-2)}
 .fbadge.warn{background:var(--warn-tint);color:var(--warn)}
 .fopt small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bbar{display:flex;align-items:center;gap:8px}
-.btrack{position:relative;width:88px;height:8px;border-radius:999px;background:var(--surface-3);flex:none;overflow:hidden}
+.btrack{position:relative;width:84px;height:8px;border-radius:999px;background:var(--surface-3);flex:none;overflow:hidden}
 .btrack::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:var(--line-2);transform:translateX(-.75px)}
 .bfill{position:absolute;top:0;bottom:0;border-radius:999px}
 .bfill.eq{background:var(--ok)}
 .bfill.lo{background:#2f7d6f}
 .bfill.hi{background:var(--warn)}
-.blab{font-size:12px;font-weight:600;white-space:nowrap}
+.blab{font-size:12.5px;font-weight:600;white-space:nowrap}
 .blab.eq{color:var(--ok)}.blab.lo{color:#2f7d6f}.blab.hi{color:var(--warn)}
 .bnote{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
 .bcard{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
 .bcard-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.ftbl-wrap{overflow-x:auto;margin:0 -18px;padding:0 18px}
-table.ftbl{border-collapse:separate;border-spacing:0;width:100%;min-width:860px;font-size:12.5px}
-.ftbl th,.ftbl td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ftbl-wrap{overflow-x:auto;margin:0 -20px;padding:0 20px}
+table.ftbl{border-collapse:separate;border-spacing:0;width:100%;min-width:740px;font-size:13px}
+.ftbl th,.ftbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ftbl th:first-child,.ftbl td:first-child,.ftbl th:nth-child(2),.ftbl td:nth-child(2){text-align:left}
 .ftbl td:nth-child(2){white-space:normal;min-width:220px}
-.ftbl thead th{font-size:11.5px;font-weight:600;color:var(--muted);padding-top:4px;padding-bottom:8px;position:sticky;top:0;background:var(--surface)}
+.ftbl thead th{font-size:12px;font-weight:600;color:var(--muted);padding-top:4px;padding-bottom:8px;position:sticky;top:0;background:var(--surface)}
 .ftbl thead th button{font:inherit;color:inherit;display:inline-flex;align-items:center;gap:3px;padding:2px 4px;border-radius:5px}
 .ftbl thead th button:hover{background:var(--surface-2);color:var(--ink)}
 .ftbl thead th button[aria-sort]{color:var(--accent)}
 .ftbl tbody tr:hover{background:var(--surface-2)}
+.ftbl tbody tr.fme-row{background:color-mix(in srgb,var(--accent-tint) 65%,var(--surface))}
 .ftbl .hi-v{color:var(--warn);font-weight:600}
 .ftbl .lo-v{color:var(--ok);font-weight:600}
 .c:hover{outline:2px solid var(--ink);outline-offset:1px}
@@ -540,7 +580,8 @@ textarea.paste{width:100%;min-height:160px;border:1px solid var(--line-2);border
   .wt .nmc{min-width:130px;width:130px}
   .stgrid{grid-template-columns:1fr repeat(5,40px)}
   .stgrid input{width:40px}
-  .fpills{grid-template-columns:1fr}
+  .fme-grid{grid-template-columns:1fr}
+  .fme-sel,.fsearch{width:100%}
   .frow-d{grid-template-columns:1fr;gap:6px}
   .fopt{align-items:flex-start;text-align:left}
 }
@@ -1511,27 +1552,28 @@ function analyze(){
     const unsocDev=(s.canEve?.5*(s.ev-aEv)+.8*(s.weEve-aWe)+.95*(s.friEve-aFr)+.15*(s.late/60-aLt):0)+.7*(s.monDay-aMo)+.5*(s.away-aAw);
     const burden=restDev+loadDev+unsocDev;
     sumSqB+=burden*burden;if(Math.abs(burden)>maxAbsB)maxAbsB=Math.abs(burden);
-    // Bygg automatisk, läsbar balansförklaring för samtal med medarbetaren.
+    // Bygg automatisk, lättbegriplig balansförklaring för medarbetaren.
     const comps=[];
     const addC=(d,txt)=>{if(Math.abs(d)>=.35)comps.push({d,txt});};
-    if(s.canEve){addC(.95*(s.friEve-aFr),`${s.friEve} fredagskväll${s.friEve===1?'':'ar'}`);
-      addC(.8*(s.weEve-aWe),`${s.weEve} helgkväll${s.weEve===1?'':'ar'}`);
+    if(s.canEve){addC(.95*(s.friEve-aFr),s.friEve===0?'inga fredagskvällar':`${s.friEve} fredagskväll${s.friEve===1?'':'ar'}`);
+      addC(.8*(s.weEve-aWe),s.weEve===0?'inga helgkvällar':`${s.weEve} helgkväll${s.weEve===1?'':'ar'}`);
       addC(.5*(s.ev-aEv),`${s.ev} kvällspass`);
       addC(.15*(s.late/60-aLt),`${Math.round(s.late/60)} h efter kl. 19`);}
-    addC(.7*(s.monDay-aMo),`${s.monDay} måndagsmorg${s.monDay===1?'on':'nar'}`);
-    addC(.65*(s.singles-aSg),`${s.singles} ensamma lediga`);
-    addC(.85*(s.quick-aQk),`${s.quick} kort vila`);
-    addC(.2*(s.maxWeek/60-aPk),`${Math.round(s.maxWeek/60)} h tyngsta vecka`);
-    addC(-.12*(wkH(s)-aWk),`${Math.round(wkH(s))} h helgvila`);
-    addC(.5*(s.away-aAw),`${s.away} pass i annan grupp`);
+    addC(.7*(s.monDay-aMo),s.monDay===0?'inga måndagsmorgnar':`${s.monDay} måndagsmorg${s.monDay===1?'on':'nar'}`);
+    addC(.65*(s.singles-aSg),s.singles===0?'inga strödagar':`${s.singles} strödag${s.singles===1?'':'ar'}`);
+    addC(.85*(s.quick-aQk),s.quick===0?'inga korta vilor':`${s.quick} kort${s.quick===1?' vila':'a vilor'}`);
+    addC(.2*(s.maxWeek/60-aPk),s.maxWeek/60>aPk?`tyngre toppvecka (${Math.round(s.maxWeek/60)} h)`:`lättare toppvecka (${Math.round(s.maxWeek/60)} h)`);
+    addC(-.12*(wkH(s)-aWk),wkH(s)<aWk?`kortare helgvila (${Math.round(wkH(s))} h)`:`längre helgvila (${Math.round(wkH(s))} h)`);
+    addC(.5*(s.away-aAw),s.away===0?'bara i egen grupp':`${s.away} pass i annan grupp`);
     const heavy=comps.filter(c=>c.d>0).sort((a,b)=>b.d-a.d).slice(0,2).map(c=>c.txt);
     const light=comps.filter(c=>c.d<0).sort((a,b)=>a.d-b.d).slice(0,2).map(c=>c.txt);
-    let note='Ligger mitt på kollegornas snitt';
-    if(heavy.length&&light.length)note=`${heavy.join(' och ')} balanseras av ${light.join(' och ')}`;
-    else if(heavy.length)note=`Något tyngre på ${heavy.join(' och ')}`;
-    else if(light.length)note=`Något lättare på ${light.join(' och ')}`;
+    let note='Ligger mitt bland kollegorna';
+    if(heavy.length&&light.length)note=`${heavy.join(' och ')} vägs upp av ${light.join(' och ')}`;
+    else if(heavy.length)note=`Har ${heavy.join(' och ')}`;
+    else if(light.length)note=`Har ${light.join(' och ')}`;
+    note=note[0].toUpperCase()+note.slice(1);
     const ab=Math.abs(burden);
-    const label=ab<=.65?'Jämn':burden>1.35?'Tyngre':burden>.65?'Något tyngre':burden<-1.35?'Lättare':'Något lättare';
+    const label=ab<=.65?'I balans':burden>1.35?'Tyngre':burden>.65?'Lite tyngre':burden<-1.35?'Lättare':'Lite lättare';
     const cls=ab<=.65?'eq':burden>0?'hi':'lo';
     s.fair={burden,restDev,loadDev,unsocDev,label,cls,note,peerTitle,peerIdxs:pIdxs};
   });
@@ -1583,7 +1625,7 @@ const ICON_PLUS='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" str
 
 // welcome är 'start' första gången appen öppnas, 'guide' medan verksamheten läggs upp och tomt annars
 let welcome='',guide=null,resetArm=false;
-let cvG=null,cvW='weekday',fairCohort='all',fairSort='burden',fairSortDir=-1;   // bemanningskurva & rättvisevy
+let cvG=null,cvW='weekday',fairCohort='all',fairSort='name',fairSortDir=1,fairMe=-1,fairQuery='',fairDetailsOpen=false;   // bemanningskurva & rättvisevy
 let S=load(),A=null,busy=false,runId=0,tab='schema',mode='vecka',week=0,moved=new Set(),hist=[],todoOpen=false,statusItems=[],rulesOpen=false,popCtx=null,sheet=null,toastT=0,delArm=null;
 const $=s=>document.querySelector(s);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -1905,101 +1947,229 @@ function balanceBar(f){
   const left=f.burden>=0?50:(50-mag);
   return `<div class="bbar"><span class="btrack" title="Avvikelse från kollegornas snitt (${f.burden>=0?'+':''}${f.burden.toFixed(1)})"><span class="bfill ${f.cls}" style="left:${left.toFixed(1)}%;width:${mag.toFixed(1)}%"></span></span><span class="blab ${f.cls}">${esc(f.label)}</span></div>`;
 }
-/* Rättvisevy: visar för personal och chefer hur jämnt schemat är, vad matematiken tillåter som bäst och varje persons helhetsbalans. */
+/* Rättvisevy: tydlig och lättbegriplig för personal på golvet, med alla 18 mått ett klick bort för chef och fack. */
+function fairUnitLbl(r,v){
+  if(r.n==='8'||r.n==='9')return v===1?'1 dag':v+' dagar';
+  if(r.n==='10')return v+' st';
+  if(r.n==='14'||r.n==='18')return v===1?'1 gång':v+' ggr';
+  if(r.n==='2'||r.n==='4'||r.n==='5')return v===1?'1 kväll':v+' kvällar';
+  if(r.n==='1'||r.n==='3')return v===1?'1 pass':v+' pass';
+  return `${v}${r.unit?' '+r.unit:''}`;
+}
+function fairPlainText(r,st){
+  if(!st||!st.n)return '';
+  const n=st.n;
+  if(st.lo===st.hi){
+    if(r.n==='9')return `Alla ${n} får ${st.lo} dagar sammanhängande ledighet.`;
+    if(r.n==='8')return `Alla ${n} jobbar högst ${st.lo} dagar i rad.`;
+    if(r.n==='10')return `Alla ${n} har exakt ${st.lo} enstaka lediga dagar.`;
+    if(r.n==='14')return st.lo===0?`Alla ${n} slipper helt korta vilor under ${QUICK_REST} timmar.`:`Alla ${n} har ${st.lo} kort vila.`;
+    if(r.n==='18')return st.lo===0?`Alla ${n} jobbar bara i sin egen grupp.`:`Alla ${n} hjälper till i annan grupp ${st.lo} ${st.lo===1?'gång':'gånger'}.`;
+    return `Alla ${n} har exakt ${fairUnitLbl(r,st.lo)}.`;
+  }
+  if(st.buckets.length===2){
+    const [b0,b1]=st.buckets;
+    if(r.n==='14'&&b0.v===0)return `${b0.list.length} av ${n} slipper helt. ${b1.list.length} får det ${b1.v===1?'bara 1 gång':b1.v+' gånger'}.${st.opt==='min'?' Går inte att dela jämnare.':''}`;
+    if(r.n==='18'&&b0.v===0)return `${b0.list.length} av ${n} jobbar bara i sin egen grupp. ${b1.list.length} hjälper till ${b1.v===1?'1 gång':b1.v+' gånger'}.${st.opt==='min'?' Går inte att dela jämnare.':''}`;
+    const tail=st.opt==='min'?` Med totalt ${st.sum} på ${n} personer går det inte att dela jämnare.`:'';
+    return `${b0.list.length} av ${n} har ${fairUnitLbl(r,b0.v)}, ${b1.list.length} har ${fairUnitLbl(r,b1.v)}.${tail}`;
+  }
+  const oLo=Math.floor(st.avg),oHi=Math.ceil(st.avg);
+  const coreN=st.buckets.filter(b=>b.v>=oLo&&b.v<=oHi).reduce((a,b)=>a+b.list.length,0);
+  const u=r.n==='2'||r.n==='4'||r.n==='5'?' kvällar':r.n==='8'||r.n==='9'?' dagar':r.unit?' '+r.unit:'';
+  return `De flesta (${coreN} av ${n}) ligger på ${oLo===oHi?oLo:`${oLo}–${oHi}`}${u}. Alla ligger mellan ${st.lo} och ${st.hi}.`;
+}
+function fairBucketsHtml(r,st,m,labeled){
+  const avgS=String(Math.round(st.avg*10)/10).replace('.',',');
+  const optLo=Math.floor(st.avg),optHi=Math.ceil(st.avg);
+  if(st.buckets.length>6&&st.hi>st.lo){
+    const mxC=Math.max(...st.buckets.map(b=>b.list.length));
+    const bars=st.buckets.map(b=>{
+      const pos=(4+(b.v-st.lo)/(st.hi-st.lo)*92).toFixed(1),hPct=Math.max(22,Math.round(b.list.length/mxC*84));
+      const names=b.list.map(x=>m.staff[x.p].name),isOpt=Math.abs(b.v-st.avg)<=Math.max(1,(st.hi-st.lo)*.2);
+      const tip=`${b.v}${r.unit?' '+r.unit:''}: ${b.list.length} ${b.list.length===1?'person':'personer'} (${names.slice(0,10).join(', ')}${names.length>10?' …':''})`;
+      return `<button class="frbar${isOpt?' opt':''}" data-p="${b.list[0].p}" style="left:${pos}%;height:${hPct}%" title="${esc(tip)}" aria-label="${esc(tip)}"></button>`;
+    }).join('');
+    return `<div class="frange"><span class="fend">${st.lo}${r.unit||''}</span><div class="frtrack"><span class="fravg" style="left:${(4+(st.avg-st.lo)/(st.hi-st.lo)*92).toFixed(1)}%" title="Snitt ${avgS}${r.unit?' '+r.unit:''}"></span>${bars}</div><span class="fend">${st.hi}${r.unit||''}</span></div>`;
+  }
+  return st.buckets.map(b=>{
+    const isOpt=b.v>=optLo&&b.v<=optHi;
+    const pctW=Math.round(b.list.length/st.n*76);
+    const names=b.list.map(x=>m.staff[x.p].name);
+    const lbl=labeled?fairUnitLbl(r,b.v):`${b.v}${r.unit||''}`;
+    const tip=`${lbl}: ${b.list.length} ${b.list.length===1?'person':'personer'} (${names.slice(0,12).join(', ')}${names.length>12?' …':''})`;
+    const dots=b.list.length<=10?`<span class="fdots">${b.list.map(x=>`<button class="fdot" data-p="${x.p}" title="${esc(m.staff[x.p].name)}: ${lbl}" aria-label="${esc(m.staff[x.p].name)}"></button>`).join('')}</span>`
+      :`<span class="fbar" style="width:${Math.max(12,pctW)}px"></span><span class="fcnt">${b.list.length} pers.</span>`;
+    return `<span class="fbuck${isOpt?' opt':''}" title="${esc(tip)}"><b>${esc(lbl)}</b>${dots}</span>`;
+  }).join('');
+}
+function fairTableRows(pool){
+  const m=M,q=fairQuery.trim().toLowerCase();
+  const cols={
+    name:{fn:x=>m.staff[x.p].name,str:true},
+    burden:{fn:x=>x.fair?x.fair.burden:0},
+    ev:{fn:x=>x.ev},
+    we:{fn:x=>x.we},
+    singles:{fn:x=>x.singles},
+    quick:{fn:x=>x.quick},
+    maxRun:{fn:x=>x.maxRun},
+    away:{fn:x=>x.away}};
+  const curCol=cols[fairSort]||cols.burden;
+  const filtered=q?pool.filter(x=>{const st=m.staff[x.p],g=m.G[m.home[x.p]];
+    return st.name.toLowerCase().includes(q)||g.name.toLowerCase().includes(q)||m.U[g.unit].name.toLowerCase().includes(q);}):pool;
+  const sorted=[...filtered].sort((x,y)=>{const av=curCol.fn(x),bv=curCol.fn(y);
+    return (curCol.str?String(av).localeCompare(String(bv),'sv'):av-bv)*fairSortDir||m.staff[x.p].name.localeCompare(m.staff[y.p].name,'sv');});
+  if(!sorted.length)return `<tr><td colspan="9" style="text-align:center;padding:18px;color:var(--muted)">Ingen personal matchar ”${esc(fairQuery.trim())}”.</td></tr>`;
+  return sorted.map(x=>{const p=x.p,st=m.staff[p],f=x.fair,sel=p===fairMe;
+    return `<tr${sel?' class="fme-row"':''}><td><button class="who" data-p="${p}"><span class="av">${esc(initials(st.name))}</span><span class="nmw"><b>${esc(st.name)}</b><small>${esc(m.G[m.home[p]].name)} · ${st.pct} %</small></span></button></td>`+
+      `<td>${balanceBar(f)}<div class="bnote">${esc(f?f.note:'')}</div></td>`+
+      `<td>${x.canEve?x.ev:'–'}</td><td>${x.we}${x.canEve?` (${x.weEve} kv)`:''}</td><td>${x.singles}</td><td>${x.quick}</td><td>${x.maxRun} d</td><td>${x.away}</td>`+
+      `<td><button class="fme-btn" data-fme="${p}">${sel?'Vald':'Jämför'}</button></td></tr>`;
+  }).join('');
+}
 function fairnessView(){
   const m=M,a=A,fs=a.fairSummary,cohorts=fs.cohorts||[];
   if(fairCohort!=='all'&&!cohorts.some(c=>c.key===fairCohort))fairCohort='all';
   const curC=fairCohort==='all'?null:cohorts.find(c=>c.key===fairCohort);
   const pool=curC?curC.idxs.map(p=>a.persons[p]):a.persons.filter(x=>x.n);
   if(!pool.length)return '<div class="card"><p class="muted">Inga pass i schemat ännu.</p></div>';
+  if(fairMe>=m.P||(fairMe>=0&&!a.persons[fairMe].n))fairMe=-1;
   const mixed=new Set(pool.map(x=>x.pct)).size>1;
-  // Räkna hur många nyckelmått i vald grupp som når minsta matematiskt möjliga skillnad.
-  const keyRows=a.fair.filter(r=>r.key),statsByRow=new Map();
-  let optN=0;
-  a.fair.forEach(r=>{const st=fairStatsFor(pool,r,mixed);statsByRow.set(r.n,st);if(r.key&&(st.opt==='equal'||st.opt==='min'))optN++;});
+  const statsByRow=new Map();
+  a.fair.forEach(r=>statsByRow.set(r.n,fairStatsFor(pool,r,mixed)));
+  const rByN=n=>a.fair.find(r=>r.n===n);
+  const stByN=n=>statsByRow.get(n);
+  // Gröna garantier: saker som är exakt lika för alla i vald grupp.
+  const eqChips=[];
+  if(pool.every(x=>x.hoursOk)){
+    const hTxt=mixed?'för allas tjänst':`${fmtH(S.settings.fullTime*pool[0].pct/100)} h/v`;
+    eqChips.push(`✓ Exakt rätt arbetstid (${hTxt})`);}
+  const sPass=stByN('1'),sWe=stByN('3'),sWeEv=stByN('4'),sLo=stByN('9'),sRun=stByN('8'),sFriO=stByN('6'),sSing=stByN('10');
+  if(sPass&&sPass.lo===sPass.hi)eqChips.push(`✓ Alla har ${sPass.lo} pass`);
+  if(sWe&&sWe.lo===sWe.hi&&sWeEv&&sWeEv.lo===sWeEv.hi)eqChips.push(`✓ Alla har ${sWe.lo} helgpass (${sWeEv.lo} kvällar)`);
+  else if(sWe&&sWe.lo===sWe.hi)eqChips.push(`✓ Alla har ${sWe.lo} helgpass`);
+  if(sLo&&sLo.lo===sLo.hi)eqChips.push(`✓ Alla får ${sLo.lo} dagar ledigt i rad`);
+  if(sRun&&sRun.lo===sRun.hi)eqChips.push(`✓ Ingen jobbar mer än ${sRun.lo} dagar i rad`);
+  if(sFriO&&sFriO.hi===0)eqChips.push('✓ 0 fredagskvällar före ledig helg');
+  if(sSing&&sSing.lo===sSing.hi)eqChips.push(`✓ Alla har ${sSing.lo} strödagar`);
   const cohortNav=cohorts.length>1?`<nav class="subnav" aria-label="Jämförelsegrupp"><button data-fcohort="all"${fairCohort==='all'?' aria-current="true"':''}>Alla (${a.persons.filter(x=>x.n).length})</button>${cohorts.map(c=>`<button data-fcohort="${esc(c.key)}"${fairCohort===c.key?' aria-current="true"':''}>${esc(c.label)} (${c.idxs.length})</button>`).join('')}</nav>`:'';
-  const rOf=name=>statsByRow.get(a.fair.find(r=>r.paper===name).n);
-  const spanTxt=(name,u)=>{const st=rOf(name);if(!st||!st.n)return '–';return st.lo===st.hi?`${st.lo}${u||''}`:`${st.lo}–${st.hi}${u||''}`;};
+  // Personlig jämförelse ("Jämför dig själv med dina kollegor")
+  const optGroups=m.G.map((G,g)=>{
+    const ps=staffIdx(g).filter(p=>a.persons[p].n);if(!ps.length)return '';
+    return `<optgroup label="${esc(m.U[G.unit].name)} · ${esc(G.name)}">${ps.map(p=>`<option value="${p}"${p===fairMe?' selected':''}>${esc(m.staff[p].name)} (${m.staff[p].pct} %)</option>`).join('')}</optgroup>`;
+  }).join('');
+  let meBody=`<p class="fme-hint">Välj ditt namn ovan — eller klicka på <b>Jämför</b> vid din rad längst ner — så ser du direkt dina helger, kvällar och ledigheter sida vid sida med kollegor som har samma tjänstgöringsgrad.</p>`;
+  if(fairMe>=0){
+    const s=a.persons[fairMe],st=m.staff[fairMe],f=s.fair;
+    const peers=(f&&f.peerIdxs?f.peerIdxs:pool.map(x=>x.p)).map(p=>a.persons[p]);
+    const ePeers=peers.filter(x=>x.canEve);
+    const rng=(list,fn)=>{const vs=list.map(fn);return {lo:Math.min(...vs),hi:Math.max(...vs),avg:vs.reduce((a,b)=>a+b,0)/vs.length};};
+    const cmp=(v,r,goodLow)=>{
+      if(r.lo===r.hi)return {cls:'ok',txt:'✓ Exakt lika för alla'};
+      const span=`Kollegor: ${r.lo}–${r.hi}`;
+      if(r.hi-r.lo===1){
+        const best=goodLow?v===r.lo:v===r.hi;
+        return best?{cls:'ok',txt:`✓ Bland de ${goodLow?'lägsta':'högsta'} (${span})`}:{cls:'',txt:`Inom minsta möjliga skillnad (${span})`};
+      }
+      if(goodLow){if(v===r.lo)return {cls:'ok',txt:`✓ Bland de lägsta (${span})`};if(v===r.hi&&v-r.avg>=.4)return {cls:'warn',txt:`Övre delen (${span})`};}
+      else{if(v===r.hi)return {cls:'ok',txt:`✓ Bland de högsta (${span})`};if(v===r.lo&&r.avg-v>=.4)return {cls:'warn',txt:`Nedre delen (${span})`};}
+      return {cls:'',txt:`Precis i mitten (${span})`};
+    };
+    const rWe=rng(peers,x=>x.we),rWeE=rng(ePeers.length?ePeers:peers,x=>x.weEve);
+    const rEv=rng(ePeers.length?ePeers:peers,x=>x.ev),rFri=rng(ePeers.length?ePeers:peers,x=>x.friEve);
+    const rLo=rng(peers,x=>x.maxOff),rSing=rng(peers,x=>x.singles),rRun=rng(peers,x=>x.maxRun);
+    const rQk=rng(peers,x=>x.quick),rAw=rng(peers,x=>x.away);
+    const tWe=rWe.lo===rWe.hi&&(!s.canEve||rWeE.lo===rWeE.hi)?{cls:'ok',txt:'✓ Exakt lika för alla'}:cmp(s.we,rWe,true);
+    const tEv=s.canEve?cmp(s.ev,rEv,true):{cls:'',txt:'Du jobbar bara dagtid'};
+    const tFri=s.canEve?cmp(s.friEve,rFri,true):{cls:'',txt:'Inga kvällspass'};
+    const tRest=rLo.lo===rLo.hi&&rSing.lo===rSing.hi?{cls:'ok',txt:'✓ Exakt lika för alla'}:cmp(s.singles,rSing,true);
+    const tRun=cmp(s.maxRun,rRun,true);
+    const tQkAw=s.quick===0&&s.away===0?{cls:'ok',txt:'✓ Slapp både kort vila och annan grupp'}:s.quick===rQk.hi&&rQk.hi>0?{cls:'warn',txt:`Kort vila: ${rQk.lo}–${rQk.hi} · annan grupp: ${rAw.lo}–${rAw.hi}`}:{cls:'',txt:`Kollegor: ${rQk.lo}–${rQk.hi} kort vila, ${rAw.lo}–${rAw.hi} annan grupp`};
+    const tiles=[
+      ['Helger',`${s.we} helgpass${s.canEve?` (${s.weEve} kvällar)`:''}`,tWe],
+      ['Kvällspass',s.canEve?`${s.ev} kvällar`:'Inga kvällar',tEv],
+      ['Fredagskvällar',s.canEve?(s.friEve===0?'Inga':`${s.friEve} ${s.friEve===1?'kväll':'kvällar'}`):'Inga',tFri],
+      ['Ledighet i rad & strödagar',`${s.maxOff} d i rad · ${s.singles} strödagar`,tRest],
+      ['Arbetsdagar i rad',`Högst ${s.maxRun} dagar`,tRun],
+      ['Kort vila & annan grupp',`${s.quick===0?'0 korta vilor':s.quick===1?'1 kort vila':s.quick+' korta vilor'} · ${s.away===0?'bara egen grupp':s.away+' i annan grupp'}`,tQkAw]];
+    const peerDesc=`Jämfört med ${Math.max(0,peers.length-1)} kollegor i ${m.U[s.unit].name} (${st.pct} %)`;
+    meBody=`<div class="fme-banner">
+        <div class="fme-who"><span class="av">${esc(initials(st.name))}</span><div><b>${esc(st.name)} · ${esc(m.G[m.home[fairMe]].name)}</b><small>${esc(peerDesc)}</small><div class="fme-verdict">${esc(f?f.note:'')}</div></div></div>
+        <div>${balanceBar(f)}</div>
+      </div>
+      <div class="fme-grid">${tiles.map(([lab,val,st2])=>`<div class="fme-tile${st2.cls?' '+st2.cls:''}"><span>${esc(lab)}</span><b>${esc(val)}</b><small>${esc(st2.txt)}</small></div>`).join('')}</div>`;
+  }
+  // Vardagsvy: de viktigaste punkterna för personal på golvet (utan fackspråk).
+  const simpleSpec=[
+    ['9','Långledighet (lediga dagar i rad)'],
+    ['10','Enstaka lediga dagar (strödagar)'],
+    ['14',`Korta vilor (under ${QUICK_REST} timmar mellan pass)`],
+    ['8','Arbetsdagar i rad'],
+    ['2','Kvällspass'],
+    ['5','Fredagskvällar'],
+    ['18','Pass i annan grupp']];
+  if(sWe&&sWe.lo!==sWe.hi)simpleSpec.unshift(['3','Helgpass']);
+  const simpleHtml=simpleSpec.map(([num,title])=>{
+    const r=rByN(num),st=stByN(num);if(!r||!st||!st.n)return '';
+    const bCls=st.opt==='equal'||st.opt==='min'?'ok':st.opt==='tight'?'mid':'warn';
+    const bTxt=st.opt==='equal'?'✓ Lika för alla':st.opt==='min'?'✓ Så jämnt det går':st.optLabel;
+    return `<div class="fsrow"><div class="fshead"><b>${esc(title)}</b><span class="fbadge ${bCls}" title="${esc(st.optNote)}">${esc(bTxt)}</span></div><div class="fssum">${esc(fairPlainText(r,st))}</div><div class="fbuckets">${fairBucketsHtml(r,st,m,true)}</div></div>`;
+  }).join('');
+  // Fullständig fördelning (alla 18 mått) för chef och fack, ihopfälld som standard.
   const cats=[['rest','Återhämtning och sammanhängande ledighet'],['load','Arbetsbelastning'],['unsoc','Obekväm tid och utlåning']];
   const distHtml=cats.map(([cid,ctitle])=>{
     const rows=a.fair.filter(r=>r.cat===cid).map(r=>{
       const st=statsByRow.get(r.n),avgS=String(Math.round(st.avg*10)/10).replace('.',',');
-      const optLo=Math.floor(st.avg),optHi=Math.ceil(st.avg);
-      let bHtml='';
-      if(st.buckets.length>6&&st.hi>st.lo){
-        const mxC=Math.max(...st.buckets.map(b=>b.list.length)),avgP=((st.avg-st.lo)/(st.hi-st.lo)*100).toFixed(1);
-        const bars=st.buckets.map(b=>{
-          const pos=(4+(b.v-st.lo)/(st.hi-st.lo)*92).toFixed(1),hPct=Math.max(22,Math.round(b.list.length/mxC*84));
-          const names=b.list.map(x=>m.staff[x.p].name),isOpt=Math.abs(b.v-st.avg)<=Math.max(1,(st.hi-st.lo)*.2);
-          const tip=`${b.v}${r.unit?' '+r.unit:''}: ${b.list.length} ${b.list.length===1?'person':'personer'} (${names.slice(0,10).join(', ')}${names.length>10?' …':''})`;
-          return `<button class="frbar${isOpt?' opt':''}" data-p="${b.list[0].p}" style="left:${pos}%;height:${hPct}%" title="${esc(tip)}" aria-label="${esc(tip)}"></button>`;
-        }).join('');
-        bHtml=`<div class="frange"><span class="fend">${st.lo}${r.unit||''}</span><div class="frtrack"><span class="fravg" style="left:${(4+(st.avg-st.lo)/(st.hi-st.lo)*92).toFixed(1)}%" title="Snitt ${avgS}${r.unit?' '+r.unit:''}"></span>${bars}</div><span class="fend">${st.hi}${r.unit||''}</span></div>`;
-      }else{
-        bHtml=st.buckets.map(b=>{
-          const isOpt=b.v>=optLo&&b.v<=optHi;
-          const pctW=Math.round(b.list.length/st.n*68);
-          const names=b.list.map(x=>m.staff[x.p].name);
-          const tip=`${b.v}${r.unit?' '+r.unit:''}: ${b.list.length} ${b.list.length===1?'person':'personer'} (${names.slice(0,12).join(', ')}${names.length>12?' …':''})`;
-          const dots=b.list.length<=10?`<span class="fdots">${b.list.map(x=>`<button class="fdot" data-p="${x.p}" title="${esc(m.staff[x.p].name)}: ${b.v}${r.unit?' '+r.unit:''}" aria-label="${esc(m.staff[x.p].name)}"></button>`).join('')}</span>`
-            :`<span class="fbar" style="width:${Math.max(10,pctW)}px"></span><span class="fcnt">${b.list.length} pers.</span>`;
-          return `<span class="fbuck${isOpt?' opt':''}" title="${esc(tip)}"><b>${b.v}${r.unit||''}</b>${dots}</span>`;
-        }).join('');
-      }
       const bCls=st.opt==='equal'||st.opt==='min'?'ok':st.opt==='tight'?'mid':'warn';
       const bTxt=st.opt==='equal'?'✓ Lika för alla':st.opt==='min'?'✓ Så jämnt det går':st.optLabel;
       const subTxt=st.opt==='min'?`${st.sum}/${st.n} → snitt ${avgS}`:r.n==='12'?`toppvecka i snitt ${avgS} h`:`snitt ${avgS}${r.unit?' '+r.unit:''}`;
-      return `<div class="frow-d"><div class="flab"><b>${esc(r.paper)}</b><span title="${esc(r.how)}">${esc(r.how)}</span></div><div class="fbuckets">${bHtml}</div><div class="fopt"><span class="fbadge ${bCls}" title="${esc(st.optNote)}">${esc(bTxt)}</span><small>${subTxt}</small></div></div>`;
+      return `<div class="frow-d"><div class="flab"><b>${esc(r.paper)}</b><span>${esc(r.how)}</span></div><div class="fbuckets">${fairBucketsHtml(r,st,m,false)}</div><div class="fopt"><span class="fbadge ${bCls}" title="${esc(st.optNote)}">${esc(bTxt)}</span><small>${subTxt}</small></div></div>`;
     }).join('');
     return `<div class="fcat">${ctitle}</div><div class="fdist">${rows}</div>`;
   }).join('');
-  // Sorterbar jämförelsetabell per person
-  const wkH=x=>x.wkRestN?Math.round(x.wkRestSum/x.wkRestN/60):0;
+  // Sorterbar kollegatabell med enkla, lättlästa kolumner.
   const cols=[
-    {k:'name',lab:'Personal',fn:x=>m.staff[x.p].name,str:true},
-    {k:'burden',lab:'Sammanlagd balans',fn:x=>x.fair?x.fair.burden:0},
-    {k:'block',lab:'Block %',fn:x=>Math.round(x.blockPct*100)},
-    {k:'singles',lab:'Ensamma',fn:x=>x.singles},
-    {k:'wkRest',lab:'Helgvila',fn:wkH},
-    {k:'maxRun',lab:'Max i rad',fn:x=>x.maxRun},
-    {k:'peak',lab:'Toppvecka',fn:x=>Math.round(x.maxWeek/60)},
-    {k:'ev',lab:'Kvällar',fn:x=>x.ev},
-    {k:'fri',lab:'Fre-kväll',fn:x=>x.friEve},
-    {k:'late',lab:'Efter 19',fn:x=>Math.round(x.late/60)},
-    {k:'away',lab:'Annan gr.',fn:x=>x.away}];
-  const curCol=cols.find(c=>c.k===fairSort)||cols[1];
-  const sorted=[...pool].sort((x,y)=>{const av=curCol.fn(x),bv=curCol.fn(y);
-    return (curCol.str?String(av).localeCompare(String(bv),'sv'):av-bv)*fairSortDir||m.staff[x.p].name.localeCompare(m.staff[y.p].name,'sv');});
-  const thHtml=cols.map(c=>{const on=c.k===fairSort;
-    return `<th><button data-fsort="${c.k}"${on?` aria-sort="${fairSortDir>0?'ascending':'descending'}"`:''}>${esc(c.lab)}${on?(fairSortDir>0?' ↑':' ↓'):''}</button></th>`;}).join('');
-  const tbHtml=sorted.map(x=>{const p=x.p,st=m.staff[p],f=x.fair;
-    return `<tr><td><button class="who" data-p="${p}"><span class="av">${esc(initials(st.name))}</span><span class="nmw"><b>${esc(st.name)}</b><small>${esc(m.G[m.home[p]].name)} · ${st.pct} %</small></span></button></td>`+
-      `<td>${balanceBar(f)}<div class="bnote">${esc(f?f.note:'')}</div></td>`+
-      `<td>${Math.round(x.blockPct*100)} %</td><td>${x.singles}</td><td>${wkH(x)} h</td><td>${x.maxRun} d</td><td>${Math.round(x.maxWeek/60)} h</td><td>${x.canEve?x.ev:'–'}</td><td>${x.canEve?x.friEve:'–'}</td><td>${x.canEve?Math.round(x.late/60)+' h':'–'}</td><td>${x.away}</td></tr>`;
-  }).join('');
+    ['name','Personal'],['burden','Helhetsbild'],['ev','Kvällar'],['we','Helg'],
+    ['singles','Strödagar'],['quick','Kort vila'],['maxRun','Max i rad'],['away','Annan grupp']];
+  const thHtml=cols.map(([k,lab])=>{const on=k===fairSort;
+    return `<th><button data-fsort="${k}"${on?` aria-sort="${fairSortDir>0?'ascending':'descending'}"`:''}>${esc(lab)}${on?(fairSortDir>0?' ↑':' ↓'):''}</button></th>`;}).join('')+'<th></th>';
+  const scopeTitle=curC?`${curC.label} (${pool.length} pers.)`:`alla ${pool.length}`;
   return `<div class="stack">
     <section class="fhero">
       <div class="fhero-top">
         <div class="fscore${fs.score<82?' warn':''}"><b>${fs.score}</b><span>av 100</span></div>
         <div class="fhero-txt">
-          <h2>${esc(fs.label)} schema · ${optN} av ${keyRows.length} mått så jämna som matematiken tillåter</h2>
-          <p>Gröna märken visar mått där skillnaden inte kan bli mindre rent matematiskt. När pass inte går jämnt ut på antal personer balanserar motorn helheten så att ingen får tyngst på flera mått samtidigt.</p>
+          <h2>${esc(fs.label)} fördelat mellan ${esc(scopeTitle)}</h2>
+          <p>Här ser du svart på vitt hur helger, kvällar och ledighet fördelas mellan kollegor. När pass inte går jämnt ut ser schemat till att ingen får det tyngre på flera saker samtidigt.</p>
         </div>
       </div>
+      ${eqChips.length?`<div class="feq-wrap"><span class="feq-lab">Exakt lika för alla</span><div class="feq-strip">${eqChips.map(c=>`<span class="feq-chip">${esc(c)}</span>`).join('')}</div></div>`:''}
       ${cohortNav}
-      <div class="fpills">
-        <div class="fpill"><span>Sammanhängande ledighet</span><b>${spanTxt('Längsta ledighet, dagar',' d')} längst · ${spanTxt('Ensamma lediga dagar')} ensamma · ${spanTxt('Ledig helg, snitt timmar',' h')} helgvila</b></div>
-        <div class="fpill"><span>Arbetsbelastning</span><b>${spanTxt('Arbetsdagar')} pass · ${spanTxt('Längsta arbetsperiod, dagar',' d')} max i rad · ${spanTxt('Tyngsta vecka, timmar',' h')} toppvecka</b></div>
-        <div class="fpill"><span>Obekväm tid &amp; utlåning</span><b>${spanTxt('Kvällspass')} kvällar · ${spanTxt('Fredagskvällar')} fre-kväll · ${spanTxt('Pass i annan grupp')} i annan grupp</b></div>
+    </section>
+    <section class="fme" id="fairMeCard">
+      <div class="fme-top">
+        <h3>Jämför dig själv med dina kollegor</h3>
+        <div class="fme-ctrl">
+          <select id="fairMe" class="fme-sel" aria-label="Välj ditt namn"><option value="-1">Välj ditt namn…</option>${optGroups}</select>
+          ${fairMe>=0?`<button class="btn primary" data-p="${fairMe}" id="fairMeOpen">Öppna schema →</button><button class="btn" data-fmeclear="1">Rensa</button>`:''}
+        </div>
       </div>
+      ${meBody}
     </section>
     <section class="fcard">
-      <div class="fcard-h"><h3>Fördelning mellan kollegor</h3><p>Klicka på en prick för att öppna personens schema. Gröna brickor ligger inom minsta möjliga spann kring snittet.</p></div>
-      ${distHtml}
+      <div class="fcard-h"><div><h3>Det viktigaste i schemat — punkt för punkt</h3><p>Gröna märken visar att skillnaden inte kan bli mindre. Klicka på en prick för att öppna personens schema.</p></div></div>
+      <div class="fsimple">${simpleHtml}</div>
+      <details class="fdetails"${fairDetailsOpen?' open':''} id="fairDetails">
+        <summary>Visa alla ${a.fair.length} detaljerade siffror (för chef &amp; fack)</summary>
+        <div class="fdetails-body">${distHtml}</div>
+      </details>
     </section>
     <section class="fcard">
-      <div class="fcard-h"><h3>Sammanlagd balans per person</h3><p>Visar hur ett tyngre mått kompenseras av lättare på andra, jämfört med kollegor med samma tjänstgöringsgrad. Klicka på en rubrik för att sortera.</p></div>
-      <div class="ftbl-wrap"><table class="ftbl"><thead><tr>${thHtml}</tr></thead><tbody>${tbHtml}</tbody></table></div>
+      <div class="fcard-h">
+        <div><h3>Alla kollegor — så väger helheten ut</h3><p>Stapeln visar helheten när kvällar, helger, ledighet och vila vägs ihop. Klicka på ett namn för att öppna schemat.</p></div>
+        <input id="fairSearch" class="fsearch" type="search" placeholder="Sök namn eller grupp…" value="${esc(fairQuery)}" aria-label="Sök personal">
+      </div>
+      <div class="ftbl-wrap"><table class="ftbl"><thead><tr>${thHtml}</tr></thead><tbody id="fairTbody">${fairTableRows(pool)}</tbody></table></div>
     </section>
   </div>`;
 }
@@ -2504,6 +2674,9 @@ $('#status').addEventListener('click',e=>{
 $('#schemaView').addEventListener('click',e=>{if(busy)return;
   const fc=e.target.closest('[data-fcohort]');if(fc){fairCohort=fc.dataset.fcohort;renderSchema();return;}
   const fs=e.target.closest('[data-fsort]');if(fs){const k=fs.dataset.fsort;if(fairSort===k)fairSortDir=-fairSortDir;else{fairSort=k;fairSortDir=k==='name'?1:-1;}renderSchema();return;}
+  const fm=e.target.closest('[data-fme]');if(fm){fairMe=+fm.dataset.fme;renderSchema();const card=$('#fairMeCard');if(card)card.scrollIntoView({behavior:'smooth',block:'nearest'});return;}
+  if(e.target.closest('[data-fmeclear]')){fairMe=-1;renderSchema();return;}
+  const fmo=e.target.closest('#fairMeOpen');if(fmo){closePop();openPerson(+fmo.dataset.p);return;}
   const fd=e.target.closest('.fdot[data-p],.frbar[data-p]');if(fd){closePop();openPerson(+fd.dataset.p);return;}
   const pb=e.target.closest('[data-paste]');if(pb){closePop();openPaste(pb.dataset.paste);return;}
   const ab=e.target.closest('[data-add]');if(ab){closePop();addPerson(ab.dataset.add);return;}
@@ -2511,6 +2684,15 @@ $('#schemaView').addEventListener('click',e=>{if(busy)return;
   const day=e.target.closest('[data-day]');if(day){closePop();openDay(+day.dataset.day,+day.dataset.g);return;}
   const c=e.target.closest('.cell,.c');if(c){e.stopPropagation();openDayPop(+c.dataset.p,+c.dataset.d,c);}
 });
+$('#schemaView').addEventListener('change',e=>{
+  if(e.target.id==='fairMe'){fairMe=+e.target.value;renderSchema();}
+});
+$('#schemaView').addEventListener('input',e=>{
+  if(e.target.id==='fairSearch'){fairQuery=e.target.value;const tb=$('#fairTbody');
+    if(tb&&A){const curC=fairCohort==='all'?null:(A.fairSummary.cohorts||[]).find(c=>c.key===fairCohort);
+      const pool=curC?curC.idxs.map(p=>A.persons[p]):A.persons.filter(x=>x.n);tb.innerHTML=fairTableRows(pool);}}
+});
+$('#schemaView').addEventListener('toggle',e=>{if(e.target.id==='fairDetails')fairDetailsOpen=e.target.open;},true);
 $('#pop').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button[data-act]');if(b)popAction(b);});
 $('#sheet').addEventListener('click',e=>{
   if(e.target.closest('#shClose')){closeSheet();return;}
