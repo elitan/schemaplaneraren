@@ -54,9 +54,11 @@ function expect(cond,msg){if(!cond)throw new Error(msg);}
       expect(/Välkommen/.test(t)&&/demodata/.test(t),'välkomstsidan visas inte');});
     await step('Prova med demodata lägger ett första schema',async()=>{
       await js('document.getElementById("wDemo").click()');
+      await waitFor('!!document.getElementById("btnStop")||('+idle+')',5000,'sökning startar');
       await waitFor(idle,60000,'första schemat');
       const t=await js('document.getElementById("status").innerText');
-      expect(/Schemat är klart|behöver åtgärdas/.test(t),'oväntad status: '+t);});
+      expect(/Schemat är klart|behöver åtgärdas/.test(t),'oväntad status: '+t);
+      expect(t.includes('Vikarie på 4 veckor'),'vikarietimmar visas inte i statusrutan');});
     await step('Schemat visas per grupp',async()=>{
       const r=await js('({g:document.querySelectorAll(".wt .gh").length,c:document.querySelectorAll(".wt .cell.sh .tl i").length,G:M.G.length})');
       expect(r.g===r.G&&r.c>50,`grupper ${r.g} av ${r.G}, pass ${r.c}`);});
@@ -74,6 +76,7 @@ function expect(cond,msg){if(!cond)throw new Error(msg);}
       await js('document.querySelector(".wt .who").click()');
       const t=await js('document.getElementById("sheet").hidden?"":document.getElementById("sheet").innerText');
       expect(t.includes('Hela perioden')&&t.includes('Begränsningar')&&t.includes('Hemgrupp'),'personens sida saknar innehåll');
+      expect(t.includes('Jämfört med andra')&&t.includes('100 % i Omvårdnad'),'jämförelse mot avdelning/tjänstgöring saknas');
       expect(t.indexOf('Hela perioden')<t.indexOf('Ändra uppgifter och begränsningar'),'schemat ska komma före ändringarna');
       expect(await js('!!document.querySelector("#shZone #pf-pct")'),'ändringarna ligger inte i den egna ytan');
       expect(t.includes('helgpass')&&t.includes('kvällar'),'helgpass och kvällar visas inte');

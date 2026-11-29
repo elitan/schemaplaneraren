@@ -79,7 +79,8 @@ Längst ner kan man fälla ut hur varje regel följs.
   - Före en ledig helg slipper man helst fredagskvällen.
 - **Långledighet:** fyra dagar som standard, eller tre dagar (fredag–söndag eller lördag–måndag) om ni väljer det under Inställningar, Grundschema. Tre dagar passar ihop med kortare pass, eftersom kortare dagar ger fler arbetsdagar. Med fyra dagar gäller: varje fyraveckorsperiod förlängs en av personens lediga helger till fyra dagar, torsdag–söndag eller lördag–tisdag, så att alla får lika lång ledighet och ingen bara tre dagar. Systemet fördelar platserna jämnt i varje grupp och helglag, på samma sätt som helglagen, så att frånvaron sprids lika över torsdag, fredag, måndag och tisdag. Fredag–måndag används inte, eftersom fredag och måndag då blir lediga dubbelt så ofta. Dagarna är reserverade och motorn lägger inga pass där, men chefen kan låsa ett. Block längre än fyra dagar undviks. Personens sida visar när långledigheten ligger.
 - **Personliga begränsningar:** tidigast start, senast slut och längsta pass, för den som till exempel inte kan jobba kväll. De följs alltid, utom där chefen själv låst ett pass.
-- **Rättvisa:** personens sida visar antal pass, kvällar, helgpass och längsta ledighet i sträck, Excel-filen antal pass, kvällar och helgpass, och under Inställningar visas spannet för alla.
+- **Rättvisa:** personens sida visar antal pass, kvällar, helgpass, längsta ledighet i sträck och avsnittet *Jämfört med andra* (jämfört mot kollegor med samma tjänstgöringsgrad och avdelning när dessa skiljer sig, och kvällsmått bara bland dem som kan ta kväll). Excel-filen och kortet *Rättvisa* under Inställningar visar samma nyckeltal för hela schemat.
+- **Vikarier:** statusrutan visar totalt antal vikarietimmar uppdelat på vardag före 19, vardag efter 19 och helg (minst 4 timmar per vikariepass). Dagvyn ritar vikariepassen direkt i tidsdiagrammet.
 - **Grundschemat** upprepas.
 
 ## Arbetstidslagen
@@ -98,8 +99,8 @@ Vilan går inte att ändra. Den går före bemanningen: systemet lämnar hellre 
 Motorn söker ett schema med lägsta möjliga straffpoäng, i tre steg:
 
 1. En snabb första fördelning.
-2. Simulerad glödgning med sökdrag som flyttar passets start eller slut, lägger till eller tar bort ett pass, flyttar ett pass till en annan dag, ger ett pass till en kollega (och tar ett av kollegans pass en annan dag), byter pass med en kollega samma dag och lånar ut till en annan grupp. Varje drag räknar bara om de personer och dagar det berör.
-3. Finslipning av start- och sluttider, så att alla får exakt sina timmar.
+2. Simulerad glödgning med sökdrag som flyttar passets start eller slut (med fokus på dagens kanter), lägger till eller tar bort ett pass, flyttar ett pass till en annan dag, byter tider mellan två av personens egna pass, byter dag eller 2–3-dagarsblock (som hela arbetshelger fre–sön) med en kollega och lånar ut till en annan grupp. Varje drag räknar bara om de personer och dagar det berör.
+3. Finslipning av start- och sluttider (inklusive att flytta pass mitt på dagen till dagens kanter och rättvända närliggande pass), så att alla får exakt sina timmar.
 
 Reglerna är namngivna funktioner (`lawDailyRest`, `lawWeeklyRest`, `hours`, `weekends`, `workDays`, `restAroundOff`, `evenWeeks`, `fairness`, `other`). Vikterna ligger i prioritetsnivåer i `W`:
 
@@ -107,10 +108,10 @@ Reglerna är namngivna funktioner (`lawDailyRest`, `lawWeeklyRest`, `hours`, `we
 2. **Bemanningskurvan,** per person och timme som saknas. Luckor på vardagar väger tyngre än på helger, som går till vikarie. Personal utöver kurvan kostar i kvadrat upp till fem personer, så att den sprids jämnt över dagarna. Mitt på dagen möts morgon- och kvällspassen, och överskottet där får inte väga tyngre än exakta timmar.
 3. **Exakta timmar.**
 4. **Helgrytmen.** En arbetshelg är både lördag och söndag för alla, och det väger tyngre än att spara in en arbetsdag.
-5. **Återhämtning:** arbetsdagar i rad och per vecka, ledighet i block, en långledighet om minst fyra dagar per fyraveckorsperiod, vila runt ledigheten, jämna veckor, 14 timmars vila mellan passen och högst tre kvällar i rad.
-6. **Rättvisa och övrigt:** lika andel kvällar för alla, på vardagar och på helger (målet följer avdelningens faktiska snitt under sökningen), lika få arbetsdagar, pass först eller sist på dagen och hemgruppen.
+5. **Återhämtning:** arbetsdagar i rad och per vecka, ledighet i block, en långledighet om tre eller fyra dagar per fyraveckorsperiod, vila runt ledigheten, jämna veckor, 14 timmars vila mellan passen och högst tre kvällar i rad.
+6. **Rättvisa och övrigt:** lika andel kvällar för alla på vardagar och helger, lika många fredagskvällar och måndagsmorgnar (med extra straff för avvikelser över 1 och för fredagskväll före kort ledig helg), lika få arbetsdagar, pass först eller sist på dagen och hemgruppen.
 
-"Lägg om schemat" söker i upp till 30 sekunder. Ändringar av enskilda pass tar cirka 2 sekunder. Sökningen körs i webbläsaren i små steg, så att sidan inte fryser.
+"Lägg om schemat" söker i upp till 4 parallella Web Workers (byggda direkt ur `<script id="engine">` utan byggsteg) och väljer det bästa resultatet, med skalfaktor för större scheman (t.ex. 8 veckor) och knappen **Använd bästa hittills** för att avsluta i förtid. Ändringar av enskilda pass tar cirka 2 sekunder. Om Web Workers inte är tillgängliga faller motorn tillbaka på huvudtråden i små steg.
 
 ## Filer
 
@@ -123,8 +124,10 @@ Reglerna är namngivna funktioner (`lawDailyRest`, `lawWeeklyRest`, `hours`, `we
 
 ```
 node tests/run.js            # alla scenarier med 2 slumptal, några minuter
-node tests/run.js --quick    # snabbkontroll, under en minut
+node tests/run.js --quick    # snabbkontroll av hårda regler, under en minut
+node tests/run.js --gated    # bara scenarier med kvalitetsgränser
 node tests/run.js --only=helg --seeds=6
+node tests/fair.js           # rättvisemätning (15 miljoner steg, 3 upplägg)
 node tests/ui.js             # klicktest av gränssnittet i Chrome utan fönster, cirka en minut
 node tests/sweep.js --only=standard --seeds=4 '{}' '{"away":120}'   # jämför vikter
 ```
@@ -151,24 +154,22 @@ Hårda regler kontrolleras med en egen, oberoende räkning:
 - personliga begränsningar
 - att ingen flyttas till en annan grupp eller avdelning utan tillstånd
 
-**Kvalitetsgränser** larmar om en ändring gör schemat sämre. I standardfallet gäller:
+**Kvalitetsgränser** larmar om en ändring gör schemat sämre. I standardfallet (demot med 8,5 h pass och tre dagars långledighet) gäller, utöver ett eget scenario för fyra dagars långledighet och 9 h pass:
 
 - alla får exakta timmar
-- alla har en långledighet om fyra dagar, och ingen ett block längre än fem dagar (appen brukar ge alla exakt fyra)
-- högst åtta timmars lucka i kurvan på vardagar (appen söker fem gånger längre än testet och brukar ha 0–2 timmar)
+- alla har sin långledighet, och ingen ett block längre än fyra dagar i demot (fem dagar vid fyradagars långledighet)
+- högst åtta timmars lucka i kurvan på vardagar (appen söker parallellt i 4 spår och brukar nå 0 timmar)
 - alla har lika många helgpass, högst ett skiljer
 - kvällsandelen skiljer högst 20 procentenheter mellan personer
-- längsta ledigheten i sträck skiljer högst en dag mellan personer med samma tjänstgöringsgrad
-- högst 5 % av passen ligger mer än en timme från arbetsdagens början och slut
 - vid samma tid i samma grupp skiljer det högst 4 personer mellan två vardagar (appen brukar hamna på 2–3)
-- högst en period med 7 dagar i rad (appen brukar inte ha någon)
+- inga arbetsperioder om 7 dagar i rad i demot
 - högst 170 helgtimmar till vikarie (demots helgkurva kräver cirka 145 timmar mer än personalen kan täcka med varannan helg)
-- högst 8 % utanför hemgruppen
-- högst 40 pass mitt på dagen av cirka 960 (appen brukar ha cirka 10)
-- högst 40 gånger med kortare vila än 14 timmar mellan två pass (appen brukar ha cirka 10)
+- högst 6 % utanför hemgruppen
+- högst 38 pass mitt på dagen av cirka 1000 (appen brukar ha 5–10)
+- högst 35 gånger med kortare vila än 14 timmar mellan två pass (appen brukar ha 5–10)
 - ingen har fler än 4 ensamma lediga dagar eller fler än 5 kvällar i rad (appen brukar ge högst 4)
-- ingen har fler än 2 arbetsdagar utöver det minsta som timmarna ryms i
-- ingen vecka över 53 timmar
+- ingen har fler än 1 arbetsdag utöver det minsta som timmarna ryms i
+- ingen vecka över 52 timmar (appen brukar hålla alla ≤ 48 timmar)
 
 Scenariot med 8 veckor är dubbelt så stort och söker dubbelt så länge i testet.
 

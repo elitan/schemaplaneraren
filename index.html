@@ -4,7 +4,7 @@
 <meta name="description" content="Lägger grundschema för vård och omsorg. Följer arbetstidslagen, ger alla exakt sina timmar och samlar ledigheten i block. Allt sparas i webbläsaren.">
 <style>
 /* Neutral profil. Verksamheten väljer namn och färg under Inställningar, och färgen sätts i --accent. Systemtypsnitt, inga
-   externa resurser. Bara ljust tema, valt medvetet. Layout: en kolumn, max 1240px. Toppfält med sparstatus, en vy med schemat, personen öppnas genom att klicka på namnet, inställningar bakom kugghjulet. Schema visar en vecka i taget som en tabell, eller hela perioden som rytmremsor. Paneler glider in från höger. */
+   externa resurser. Bara ljust tema, valt medvetet. Layout: en kolumn, max 1240px. Toppfält med ångra och Excel, flikar för Schema och Inställningar, personen öppnas genom att klicka på namnet. Schema visar en vecka i taget som en tabell, eller hela perioden som rytmremsor. Paneler glider in från höger. */
 :root{
   --bg:#eff2ef; --surface:#ffffff; --surface-2:#f4f6f4; --surface-3:#e5eae6;
   --ink:#071013; --ink-2:#454545; --muted:#5d6a64; --faint:#9aa59f;
@@ -406,7 +406,7 @@ table.wt{border-collapse:separate;border-spacing:0;width:100%;min-width:780px;fo
 .grow .dname{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gtrack{position:relative;height:20px}
 .gbar{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--kf,var(--accent));color:#fff;font-size:10.5px;font-weight:600;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;z-index:1}
-.gbar.sub{background:var(--warn-tint);color:var(--warn);border:1.5px dashed var(--warn)}.grow.sub .gn{font-size:12.5px;font-weight:600;color:var(--warn)}
+.gbar.sub{background:var(--warn-tint);color:var(--warn);border:1.5px dashed var(--warn);box-sizing:border-box;font-size:9.5px;letter-spacing:-.2px;overflow:visible}.grow.sub .gn{font-size:12.5px;font-weight:600;color:var(--warn)}
 .gbar.in{background:repeating-linear-gradient(135deg,var(--kf,var(--accent)) 0 6px,color-mix(in srgb,var(--kf,var(--accent)) 72%,#fff) 6px 12px)}
 .gticks{position:absolute;inset:0 0 0 var(--nm);pointer-events:none}
 .gticks span{position:absolute;top:0;bottom:18px;border-left:1px dashed var(--line-2)}
@@ -613,10 +613,12 @@ const W={
   //    Få arbetsdagar (daysOver, per dag i kvadrat över det minsta som timmarna ryms i), så att alla får lika många lediga dagar.
   //    Pass mitt på dagen (mid, per timme från arbetsdagens närmaste kant): passen börjar när dagen börjar eller slutar när
   //    den slutar. Timmar efter 19 (late) räknas för visning men styr inte.
-  away:200,fair:130,fairWe:250,fairFri:150,fairMon:150,daysOver:200,shift:10,stab:12,mid:80,late:0,
-  // Sökningen: så ofta ett drag följs av att personens andra pass justeras, så att timmarna går jämnt ut igen. Utan det
-  // kan sökningen inte ta bort en arbetsdag, eftersom timmarna då blir fel på vägen.
-  fixP:.3};
+  //    Fredagskvällen hör till helgen: ett kvällspass på fredagen före en egen kort ledig helg kostar (friOff, per pass),
+  //    så att fredagskvällarna går till dem som arbetar helgen eller börjar sin långledighet på lördagen.
+  away:200,fair:250,fairWe:400,fairFri:600,friOff:3500,fairMon:600,daysOver:200,shift:10,stab:12,mid:80,late:0,
+  // Sökningen: start- och sluttemperatur för glödgningen, och hur ofta ett drag följs av att personens andra pass
+  // justeras så att timmarna går jämnt ut igen.
+  t0:250,t1:.3,fixP:.3};
 
 function pad(n){return String(n).padStart(2,'0')}
 function hm(s){const a=String(s||'0:0').split(':').map(Number);return (a[0]||0)*60+(a[1]||0)}
@@ -773,13 +775,15 @@ function buildModel(S){
   sh.nb=V.map((x,v)=>{const L=[];for(let u=0;u<nReg;u++)if(u!==v&&Math.abs(V[u].st-x.st)<=60&&Math.abs(V[u].en-x.en)<=60)L.push(u);return L;});
   const minEnd=nReg?Math.min(...V.slice(0,nReg).map(x=>x.en)):0,maxStart=nReg?Math.max(...V.slice(0,nReg).map(x=>x.st)):0;
   // personliga begränsningar: tider. Grupperna följer inställningen för utlåning.
-  const allowG=new Uint8Array(P*nG),allowV=new Uint8Array(P*nV),av=[],inG=G.map(()=>[]);
+  const allowG=new Uint8Array(P*nG),allowV=new Uint8Array(P*nV),av=[],avEdge=[],inG=G.map(()=>[]);
   staff.forEach((x,p)=>{
     if(r.lend!=='aldrig')U[unit[p]].groups.forEach(g=>allowG[p*nG+g]=1);
     allowG[p*nG+home[p]]=1;
-    const e0=x.earliest?hm(x.earliest):0,l0=x.latest?hm(x.latest):1e9,ml=x.maxLen||1e9,L=[];
-    for(let v=0;v<nReg;v++){if(sh.st[v]<e0||sh.en[v]>l0||V[v].gross>ml)continue;allowV[p*nV+v]=1;L.push(v);}
-    av.push(L);});
+    const e0=x.earliest?hm(x.earliest):0,l0=x.latest?hm(x.latest):1e9,ml=x.maxLen||1e9,L=[],E=[];
+    for(let v=0;v<nReg;v++){if(sh.st[v]<e0||sh.en[v]>l0||V[v].gross>ml)continue;allowV[p*nV+v]=1;L.push(v);if(sh.mid[v]<=EDGE_TOL)E.push(v);}
+    av.push(L);avEdge.push(E.length?E:L);});
+  // pass vid dagens kant med samma nettolängd, för finslipning av pass mitt på dagen
+  sh.sameNetEdge=V.map((x,v)=>{const L=[];if(sh.mid[v]<=EDGE_TOL)return L;for(let u=0;u<nReg;u++)if(u!==v&&sh.mid[u]<=EDGE_TOL&&sh.net[u]===x.net)L.push(u);return L;});
   // hemgruppen först, så att motorn hellre tar personal ur gruppen
   G.forEach((g,gi)=>{for(let p=0;p<P;p++)if(home[p]===gi)inG[gi].push(p);for(let p=0;p<P;p++)if(home[p]!==gi&&allowG[p*nG+gi])inG[gi].push(p);});
   // varannan helg: lag A arbetar helgen i vecka 1, 3, 5 och lag B i vecka 2, 4, 6
@@ -808,8 +812,8 @@ function buildModel(S){
     shareE[p]=canEve?Math.max(.05,Math.min(.95,eveU[unit[p]])):0;
   });
   for(let i=0;i<P*N;i++)if(lock[i]!==-2)fixed[i]=1;
-  M={S,N,WK,NB,P,days,sh,nV,loD,G,U,nG,gIdx,staff,home,unit,allowG,allowV,av,inG,absent,lock,lockG,fixed,canW,wkWork,need,K,
-    loLen,blockT,targetMin,wkCap,sixAllow,nMin,shareE,minEnd,maxStart,w,rules:r,dailyRest:DAILY_REST*60,weeklyRest:WEEKLY_REST*60,maxRow:r.maxRow,maxWD:r.maxWeekDays,
+  M={S,N,WK,NB,P,days,sh,nV,loD,G,U,nG,gIdx,staff,home,unit,allowG,allowV,av,avEdge,inG,absent,lock,lockG,fixed,canW,wkWork,need,K,
+    loLen,blockT,targetMin,wkCap,sixAllow,nMin,shareE,friT:new Float32Array(P),monT:new Float32Array(P),minEnd,maxStart,w,rules:r,dailyRest:DAILY_REST*60,weeklyRest:WEEKLY_REST*60,maxRow:r.maxRow,maxWD:r.maxWeekDays,
     row:Array.from({length:P},()=>new Int16Array(N).fill(-1)),grp:new Int16Array(Math.max(1,P*N)).fill(-1),cnt:new Int16Array(Math.max(1,N*nG*K)),
     covP:new Float64Array(Math.max(1,N*nG)),pen:new Float64Array(P),total:0,
     tx:{ops:[],ps:[],ks:[],np:[],nk:[],dl:0,stamp:1},pMark:new Int32Array(Math.max(1,P)),kMark:new Int32Array(Math.max(1,N*nG)),
@@ -881,17 +885,17 @@ function pScore(p,out){
   const pen=lawDailyRest(p,c,out)+lawWeeklyRest(p,c,out)+hours(p,c,out)+weekends(p,c,out)+workDays(p,c,out)
     +restAroundOff(p,c,out)+evenWeeks(p,c,out)+fairness(p,c,out)+other(p,c,out);
   if(out)out.stats={n:c.n,ev:c.ev,we:c.we,day:c.day,mins:c.mins,away:c.away,minGap:c.minGap,minWeek:c.minWeek,maxWeek:c.maxWeek,
-    maxRun:c.maxRun,singles:c.singles,quick:c.quick,eveRun:c.eveRun,weEve:c.weEve,friEve:c.friEve,monDay:c.monDay,late:c.late,mid:c.mid,longOff:c.longOff,maxOff:c.maxOff,blocks:c.blocks,freeInBlocks:c.freeInBlocks,free:M.N-c.n,wkMissing:c.wkMissing,sixWeeks:c.sixWeeks,
+    maxRun:c.maxRun,singles:c.singles,quick:c.quick,eveRun:c.eveRun,weEve:c.weEve,friEve:c.friEve,friOff:c.friOff,monDay:c.monDay,late:c.late,mid:c.mid,longOff:c.longOff,maxOff:c.maxOff,blocks:c.blocks,freeInBlocks:c.freeInBlocks,free:M.N-c.n,wkMissing:c.wkMissing,sixWeeks:c.sixWeeks,
     edges:c.edges,edgeRest:c.edgeRest,wkRestMin:c.wkRestMin,wkRestSum:c.wkRestSum,wkRestN:c.wkRestN,weeks:Array.from(c.wk),blocks4:Array.from(c.bm)};
   return pen;
 }
 // En genomgång av raden: antal pass, kvällar, timmar per vecka och period, dagar per vecka och pass utanför hemgruppen.
 function tally(p,c){
   const m=M,N=m.N,row=m.row[p],sh=m.sh,b=p*N,hg=m.home[p];
-  c.wk.fill(0);c.wc.fill(0);c.bm.fill(0);c.n=0;c.ev=0;c.we=0;c.weEve=0;c.day=0;c.mins=0;c.away=0;c.late=0;c.mid=0;c.friEve=0;c.monDay=0;
+  c.wk.fill(0);c.wc.fill(0);c.bm.fill(0);c.n=0;c.ev=0;c.we=0;c.weEve=0;c.day=0;c.mins=0;c.away=0;c.late=0;c.mid=0;c.friEve=0;c.friOff=0;c.monDay=0;
   for(let d=0;d<N;d++){const v=row[d];if(v<0)continue;const w=(d/7)|0;
     c.n++;c.mins+=sh.net[v];c.wk[w]+=sh.net[v];c.wc[w]++;c.bm[(w/BLOCK_WEEKS)|0]+=sh.net[v];
-    if(sh.eve[v])c.ev++;else c.day++;if(m.days[d].we){c.we++;if(sh.eve[v])c.weEve++;}else if(d%7===4){if(sh.eve[v])c.friEve++;}else if(d%7===0&&!sh.eve[v])c.monDay++;c.late+=sh.late[v];c.mid+=sh.mid[v];
+    if(sh.eve[v])c.ev++;else c.day++;if(m.days[d].we){c.we++;if(sh.eve[v])c.weEve++;}else if(d%7===4){if(sh.eve[v]){c.friEve++;if(!m.wkWork[p*m.WK+w]){let f=0;while(f<m.loLen&&row[(d+1+f)%N]<0)f++;if(f<m.loLen)c.friOff++;}}}else if(d%7===0&&!sh.eve[v])c.monDay++;c.late+=sh.late[v];c.mid+=sh.mid[v];
     if(m.grp[b+d]!==hg)c.away++;}
 }
 // 1. Dygnsvila, arbetstidslagen 13 §: minst 11 timmar mellan två pass, även när grundschemat börjar om.
@@ -1003,14 +1007,22 @@ function evenWeeks(p,c,out){
   return pen;
 }
 // 6. Rättvis fördelning: varje person tar sin andel av kvällarna, lika stor som snittet i avdelningen.
-function fairness(p,c,out){const m=M,w=m.w,dE=c.ev-m.shareE[p]*c.n,dW=c.weEve-m.shareE[p]*c.we,dN=Math.max(0,c.n-m.nMin[p]);
-  
-  // fredagskvällar och måndagsmorgnar i kvadrat: summan blir minst när alla har lika många
-  return w.fair*dE*dE+w.fairWe*dW*dW+w.daysOver*dN*dN+w.fairFri*c.friEve*c.friEve+w.fairMon*c.monDay*c.monDay;}
+function fairness(p,c,out){const m=M,w=m.w,dE=c.ev-m.shareE[p]*c.n,dW=c.weEve-m.shareE[p]*c.we,dN=Math.max(0,c.n-m.nMin[p]),
+    dF=c.friEve-m.friT[p],dM=c.monDay-m.monT[p],sq=x=>x*x*(Math.abs(x)>1?2:1);
+  // fredagskvällar och måndagsmorgnar i kvadrat från personens andel av avdelningens, med dubbel vikt för avvikelser över 1,
+  // så att ingen hamnar på 0 eller 3 när snittet ligger kring 1 (räknat från snittet, inte från noll).
+  // Fredagskväll före en egen kort ledig helg kostar dessutom, så att den som arbetar helgen tar fredagskvällen.
+  return w.fair*dE*dE+w.fairWe*sq(dW)+w.daysOver*dN*dN+w.fairFri*sq(dF)+w.friOff*c.friOff+w.fairMon*sq(dM);}
 // Kvällarnas andel i varje avdelning som schemat ser ut nu, bland dem som kan ta kvällspass.
 function retarget(){const m=M,ev=new Float64Array(m.U.length),n=new Float64Array(m.U.length);
   for(let p=0;p<m.P;p++){if(!m.shareE[p])continue;const row=m.row[p];for(let d=0;d<m.N;d++){const v=row[d];if(v<0)continue;n[m.unit[p]]++;if(m.sh.eve[v])ev[m.unit[p]]++;}}
-  for(let p=0;p<m.P;p++){const u=m.unit[p];if(m.shareE[p]&&n[u])m.shareE[p]=Math.max(.05,Math.min(.95,ev[u]/n[u]));}}
+  for(let p=0;p<m.P;p++){const u=m.unit[p];if(m.shareE[p]&&n[u])m.shareE[p]=Math.max(.05,Math.min(.95,ev[u]/n[u]));}
+  // fredagskvällar och måndagsmorgnar: avdelningens antal delat efter timmar, fredagskvällar bara på dem som tar kväll
+  const U=m.U.length,fr=new Float64Array(U),mo=new Float64Array(U),hf=new Float64Array(U),hm=new Float64Array(U);
+  for(let p=0;p<m.P;p++){const u=m.unit[p],row=m.row[p];hm[u]+=m.targetMin[p];if(m.shareE[p])hf[u]+=m.targetMin[p];
+    for(let d=4;d<m.N;d+=7){const v=row[d];if(v>=0&&m.sh.eve[v]&&!m.days[d].we)fr[u]++;}
+    for(let d=0;d<m.N;d+=7){const v=row[d];if(v>=0&&!m.sh.eve[v]&&!m.days[d].we)mo[u]++;}}
+  for(let p=0;p<m.P;p++){const u=m.unit[p];m.friT[p]=m.shareE[p]&&hf[u]?fr[u]*m.targetMin[p]/hf[u]:0;m.monT[p]=hm[u]?mo[u]*m.targetMin[p]/hm[u]:0;}}
 // 6. Övrigt: hemgruppen, antal pass och, när ett schema anpassas, så få flyttar som möjligt.
 function other(p,c,out){
   const m=M,N=m.N,row=m.row[p],w=m.w,b=p*N;let pen=w.away*c.away+w.shift*c.n+w.late*c.late/60+w.mid*c.mid/60;
@@ -1018,7 +1030,7 @@ function other(p,c,out){
   return pen;
 }
 // Full vikt för arbetstidslagen inför slutfasen. Poängen räknas om eftersom vikten ändras.
-function strictLaw(){const m=M;m.w.rest=m.w.weekRest=m.w.lawFull;retarget();computeAll();}
+function strictLaw(){const m=M;m.w.rest=m.w.weekRest=m.w.lawFull;m.it=1;retarget();computeAll();}
 function computeAll(){const m=M;m.total=0;for(let p=0;p<m.P;p++){m.pen[p]=pScore(p);m.total+=m.pen[p];}
   for(let k=0;k<m.N*m.nG;k++){m.covP[k]=covPen(k);m.total+=m.covP[k];}}
 
@@ -1060,32 +1072,88 @@ function hoursDev(p){const m=M;let t=0;for(let d=0;d<m.N;d++){const v=m.row[p][d
 
 /* ---------- Sökningen ----------
    Ett slumpat drag i taget: flytta passets start eller slut, lägg till eller ta bort ett pass, flytta ett pass till
-   en annan dag, ge ett pass till en kollega (och ta ett av kollegans pass en annan dag), byt pass med en kollega samma dag
-   eller låna ut till en annan grupp. Draget behålls om det blir bättre, eller ibland ändå medan temperaturen är hög. */
+   en annan dag, byt tider mellan två av personens egna pass, ge ett pass till en kollega (och ta ett av kollegans
+   pass en annan dag), byt pass med en kollega samma dag eller i ett tvådagarsblock, eller låna ut till en annan grupp.
+   Draget behålls om det blir bättre, eller ibland ändå medan temperaturen är hög. */
 function trySwap(T){
   const m=M,N=m.N,P=m.P;if(!P)return;
   // med jämna mellanrum flyttas målet för kvällarna till avdelningens faktiska snitt, så att rättvisan bara jämnar ut mellan personer
   if(++m.it%50000===0){retarget();computeAll();}
   const p=(RNG()*P)|0,d=(RNG()*N)|0,i=p*N+d;if(!m.canW[i])return;
   const v=m.row[p][d],g=m.grp[i],r=RNG();txBegin();
-  if(v<0){   // ledig dag: lägg ett pass, oftast där det saknas folk
-    let ng=m.home[p];if(m.rules.lend!=='aldrig'&&RNG()<.15){const L=m.inG.map((x,gi)=>gi).filter(gi=>m.allowG[p*m.nG+gi]);ng=L[(RNG()*L.length)|0];}
-    const nv=RNG()<.6?bestGapV(p,d,ng):m.av[p][(RNG()*m.av[p].length)|0];if(nv>=0){txSet(p,d,nv,ng);if(RNG()<m.w.fixP)fixHours(p,d);}
-  }else if(r<.33){const nb=m.sh.nb[v];if(!nb.length)return;const nv=nb[(RNG()*nb.length)|0];if(!m.allowV[p*m.nV+nv])return;txSet(p,d,nv,g);if(RNG()<m.w.fixP)fixHours(p,d);}
-  else if(r<.40){const L=m.av[p];txSet(p,d,L[(RNG()*L.length)|0],g);}
-  else if(r<.52){txSet(p,d,-1,-1);if(RNG()<m.w.fixP)fixHours(p,d);}
-  else if(r<.68){const d2=(RNG()*N)|0;if(d2===d||!m.canW[p*N+d2]||m.row[p][d2]>=0)return;txSet(p,d,-1,-1);txSet(p,d2,v,g);}
-  else if(r<.88){const L=m.inG[g],q=L[(RNG()*L.length)|0];if(q===p||!m.canW[q*N+d]||m.row[q][d]>=0)return;
+  if(v<0){   // ledig dag: lägg ett pass, flytta hit ett eget pass eller byt dag/block med en kollega som arbetar här
+    if(r<.28){
+      let ng=m.home[p];if(m.rules.lend!=='aldrig'&&RNG()<.15){const L=m.inG.map((x,gi)=>gi).filter(gi=>m.allowG[p*m.nG+gi]);ng=L[(RNG()*L.length)|0];}
+      const L=RNG()<.7?m.avEdge[p]:m.av[p];
+      const nv=RNG()<.6?bestGapV(p,d,ng):L[(RNG()*L.length)|0];if(nv>=0){txSet(p,d,nv,ng);if(RNG()<m.w.fixP)fixHours(p,d);}
+    }else if(r<.52){
+      const d2=(RNG()*N)|0;if(d2===d||!m.canW[p*N+d2])return;const u=m.row[p][d2];if(u<0)return;const g2=m.grp[p*N+d2];
+      txSet(p,d2,-1,-1);txSet(p,d,u,g2);
+    }else if(r<.82){
+      const L=m.inG[m.home[p]],q=L[(RNG()*L.length)|0];if(q===p||!m.canW[q*N+d])return;const u=m.row[q][d],qg=m.grp[q*N+d];if(u<0||!m.allowG[p*m.nG+qg])return;
+      const vp=fitV(p,u);if(vp<0)return;txSet(q,d,-1,-1);txSet(p,d,vp,qg);
+      if(RNG()<.85){const off=(RNG()*N)|0;for(let k=0;k<N;k++){const d2=(off+k)%N;if(d2===d)continue;const wv=m.row[p][d2],pg=m.grp[p*N+d2];
+        if(wv<0||!m.canW[p*N+d2]||!m.canW[q*N+d2]||m.row[q][d2]>=0||!m.allowG[q*m.nG+pg])continue;const vq=fitV(q,wv);if(vq<0)continue;
+        txSet(p,d2,-1,-1);txSet(q,d2,vq,pg);break;}}
+    }else{
+      const len=(d%7===4&&m.wkWork[p*m.WK+((d/7)|0)])?3:2,L=m.inG[m.home[p]];
+      let q=-1;const off=(RNG()*L.length)|0;
+      for(let k=0;k<L.length;k++){const c=L[(off+k)%L.length];if(c===p)continue;
+        if(len===3&&!m.wkWork[c*m.WK+((d/7)|0)])continue;
+        let ok=true;for(let j=0;j<len;j++){const dj=(d+j)%N;if(!m.canW[p*N+dj]||!m.canW[c*N+dj]){ok=false;break;}}
+        if(ok){q=c;break;}}
+      if(q<0)return;
+      const ops=[];let diff=false;
+      for(let j=0;j<len;j++){const dj=(d+j)%N,vp=m.row[p][dj],gp=m.grp[p*N+dj],vq=m.row[q][dj],gq=m.grp[q*N+dj];
+        if(vp!==vq)diff=true;
+        const np=vq>=0?fitV(p,vq):-1,nq=vp>=0?fitV(q,vp):-1;
+        if((vq>=0&&(np<0||!m.allowG[p*m.nG+gq]))||(vp>=0&&(nq<0||!m.allowG[q*m.nG+gp])))return;
+        ops.push(dj,np,gq,nq,gp);}
+      if(!diff)return;
+      for(let j=0;j<ops.length;j+=5){txSet(p,ops[j],ops[j+1],ops[j+2]);txSet(q,ops[j],ops[j+3],ops[j+4]);}}
+  }else if(r<.30){const nb=m.sh.nb[v];if(!nb.length)return;const nv=nb[(RNG()*nb.length)|0];if(!m.allowV[p*m.nV+nv])return;txSet(p,d,nv,g);if(RNG()<m.w.fixP)fixHours(p,d);}
+  else if(r<.37){const L=RNG()<.75?m.avEdge[p]:m.av[p];txSet(p,d,L[(RNG()*L.length)|0],g);}
+  else if(r<.48){txSet(p,d,-1,-1);if(RNG()<m.w.fixP)fixHours(p,d);}
+  else if(r<.62){const d2=(RNG()*N)|0;if(d2===d||!m.canW[p*N+d2]||m.row[p][d2]>=0)return;txSet(p,d,-1,-1);txSet(p,d2,v,g);}
+  else if(r<.69){   // byt två av personens egna pass (ofta två dagar i rad): behåller timmar och löser kort vila och fredagskväll
+    const d2=RNG()<.5?(d+(RNG()<.5?1:N-1))%N:(RNG()*N)|0;
+    if(d2===d||!m.canW[p*N+d2])return;const u=m.row[p][d2];if(u<0||u===v)return;const g2=m.grp[p*N+d2];
+    txSet(p,d,u,g2);txSet(p,d2,v,g);}
+  else if(r<.86){const L=m.inG[g],q=L[(RNG()*L.length)|0];if(q===p||!m.canW[q*N+d]||m.row[q][d]>=0)return;
     const vq=fitV(q,v);if(vq<0)return;txSet(p,d,-1,-1);txSet(q,d,vq,g);
     // ofta tar p ett av q:s pass en annan dag, så att timmarna står nästan still för båda
-    if(RNG()<.6){const off=(RNG()*N)|0;for(let k=0;k<N;k++){const d2=(off+k)%N;if(d2===d)continue;const u=m.row[q][d2],g2=m.grp[q*N+d2];
+    if(RNG()<.8){const off=(RNG()*N)|0;for(let k=0;k<N;k++){const d2=(off+k)%N;if(d2===d)continue;const u=m.row[q][d2],g2=m.grp[q*N+d2];
       if(u<0||!m.canW[q*N+d2]||!m.canW[p*N+d2]||m.row[p][d2]>=0||!m.allowG[p*m.nG+g2])continue;const vp=fitV(p,u);if(vp<0)continue;
       txSet(q,d2,-1,-1);txSet(p,d2,vp,g2);break;}}}
-  else if(r<.96){const L=m.inG[g],q=L[(RNG()*L.length)|0];if(q===p||!m.canW[q*N+d])return;const u=m.row[q][d],g2=m.grp[q*N+d];if(u<0)return;
+  else if(r<.92){const L=m.inG[g],q=L[(RNG()*L.length)|0];if(q===p||!m.canW[q*N+d])return;const u=m.row[q][d],g2=m.grp[q*N+d];if(u<0)return;
     if(!m.allowG[q*m.nG+g]||!m.allowG[p*m.nG+g2]||!m.allowV[p*m.nV+u]||!m.allowV[q*m.nV+v])return;txSet(p,d,u,g2);txSet(q,d,v,g);}
+  else if(r<.97){   // två- eller tredagarsblock mellan två kollegor (fre–sön på arbetshelg byts i ett svep utan vilobrott)
+    const len=(d%7===4&&m.wkWork[p*m.WK+((d/7)|0)])?3:2,L=m.inG[g];
+    let q=-1;const off=(RNG()*L.length)|0;
+    for(let k=0;k<L.length;k++){const c=L[(off+k)%L.length];if(c===p)continue;
+      if(len===3&&!m.wkWork[c*m.WK+((d/7)|0)])continue;
+      let ok=true;for(let j=0;j<len;j++){const dj=(d+j)%N;if(!m.canW[p*N+dj]||!m.canW[c*N+dj]){ok=false;break;}}
+      if(ok){q=c;break;}}
+    if(q<0)return;
+    const ops=[];let diff=false;
+    for(let j=0;j<len;j++){const dj=(d+j)%N,vp=m.row[p][dj],gp=m.grp[p*N+dj],vq=m.row[q][dj],gq=m.grp[q*N+dj];
+      if(vp!==vq)diff=true;
+      const np=vq>=0?fitV(p,vq):-1,nq=vp>=0?fitV(q,vp):-1;
+      if((vq>=0&&(np<0||!m.allowG[p*m.nG+gq]))||(vp>=0&&(nq<0||!m.allowG[q*m.nG+gp])))return;
+      ops.push(dj,np,gq,nq,gp);}
+    if(!diff)return;
+    for(let j=0;j<ops.length;j+=5){txSet(p,ops[j],ops[j+1],ops[j+2]);txSet(q,ops[j],ops[j+3],ops[j+4]);}}
   else{if(m.rules.lend==='aldrig')return;const L=[];for(let gi=0;gi<m.nG;gi++)if(gi!==g&&m.allowG[p*m.nG+gi])L.push(gi);if(!L.length)return;txSet(p,d,v,L[(RNG()*L.length)|0]);}
   txTry(T);
 }
+
+/* Ögonblicksbild av rader och grupper, för att behålla det bästa schemat som hittats under sökningen. */
+function snapState(){const m=M;return {total:m.total,row:m.row.map(r=>r.slice()),grp:m.grp.slice()};}
+function restoreState(s){const m=M;if(!s)return;
+  m.cnt.fill(0);for(let p=0;p<m.P;p++){m.row[p].set(s.row[p]);for(let d=0;d<m.N;d++){const v=m.row[p][d],g=s.grp[p*m.N+d];m.grp[p*m.N+d]=v>=0?g:-1;if(v>=0)covAdd(d,g,v,1);}}
+  computeAll();}
+// Skalar antalet sökdrag efter schemats storlek (8 veckor eller fler avdelningar behöver fler steg, små grupper färre).
+function scaleIters(S,base){const P=S.staff.length,N=S.settings.weeks*7;return Math.round(base*Math.max(.15,Math.min(3,(P*N)/(56*28))));}
 
 /* Rättar personens timmar i fyraveckorsperioden efter ett drag: andra pass förlängs eller kortas tills timmarna stämmer.
    Då kan sökningen ta bort eller lägga till en hel arbetsdag utan att timmarna blir fel på vägen. */
@@ -1111,7 +1179,12 @@ function polish(p){const m=M,N=m.N;let improved=false;
   for(let d=0;d<N;d++){const i=p*N+d,v=m.row[p][d];if(v<0||!m.canW[i])continue;const g=m.grp[i];
     let best=-1e-9,bv=-1;
     for(const nv of m.sh.nb[v]){if(!m.allowV[p*m.nV+nv])continue;txBegin();txSet(p,d,nv,g);const dl=txProbe();if(dl<best){best=dl;bv=nv;}}
-    if(bv>=0){txBegin();txSet(p,d,bv,g);txApply();improved=true;}}
+    for(const nv of m.sh.sameNetEdge[v]){if(!m.allowV[p*m.nV+nv])continue;txBegin();txSet(p,d,nv,g);const dl=txProbe();if(dl<best){best=dl;bv=nv;}}
+    if(bv>=0){txBegin();txSet(p,d,bv,g);txApply();improved=true;}
+    // prova att byta två dagar i rad om det minskar kort vila eller förbättrar fredag/måndag
+    const d2=(d+1)%N,v2=m.row[p][d2];
+    if(v2>=0&&v2!==m.row[p][d]&&m.canW[p*N+d2]){const v1=m.row[p][d],g1=m.grp[i],g2=m.grp[p*N+d2];
+      txBegin();txSet(p,d,v2,g2);txSet(p,d2,v1,g1);if(txProbe()<-1e-9){txBegin();txSet(p,d,v2,g2);txSet(p,d2,v1,g1);txApply();improved=true;}}}
   return improved;}
 /* Sista kontroll: ett vilobrott som sökningen inte hann reparera tas bort. Passet som kostar minst att ta bort
    lämnas tomt, så att inget brott mot vilan finns kvar. Låsta pass rörs inte. */
@@ -1136,7 +1209,7 @@ function analyze(){
       if(i.d>=0&&i.w===undefined)flags[p*N+i.d]=2;}});
     hard+=h;soft+=out.length-h;
     let edgeN=0;for(let d=0;d<N;d++){const v=m.row[p][d];if(v>=0&&sh.mid[v]<=EDGE_TOL)edgeN++;}
-    persons.push(Object.assign({target:m.targetMin[p],blockTarget:m.blockT[p],issues:out,hard:h,soft:out.length-h,edgeN,overDays:Math.max(0,s.n-m.nMin[p]),
+    persons.push(Object.assign({target:m.targetMin[p],blockTarget:m.blockT[p],pct:m.staff[p].pct,unit:m.unit[p],canEve:m.shareE[p]>0,issues:out,hard:h,soft:out.length-h,edgeN,overDays:Math.max(0,s.n-m.nMin[p]),
       hoursOk:s.blocks4.every(x=>Math.abs(x-m.blockT[p])<15),blockPct:s.free?s.freeInBlocks/s.free:1,weekRatio:m.targetMin[p]?s.maxWeek/(m.targetMin[p]/m.WK):1},s));}
   m.base=saved;
   // Bemanningen: för varje dag och grupp, största antal som saknas och timmar under kurvan, och de tider som inte täcks.
@@ -1230,25 +1303,37 @@ function analyze(){
     {n:'H',paper:`Alla får en långledighet om ${m.loLen===3?'tre':'fyra'} dagar`,how:`Varje fyraveckorsperiod förlängs en av de lediga helgerna till ${m.loLen===3?'tre dagar, fredag–söndag eller lördag–måndag':'fyra dagar, torsdag–söndag eller lördag–tisdag'}. Systemet fördelar platserna jämnt i varje grupp och helglag, så att alla får lika lång ledighet och frånvaron sprids över veckodagarna. Längre block än ${m.loLen===3?'tre':'fyra'} dagar undviks.`,
      val:`${cnt(x=>x.longOff>=m.NB)} av ${P} personer`,st:pill(cnt(x=>x.longOff>=m.NB),P)}];
   /* Rättvisa: hur lika schemat är mellan personerna. För varje mått lägsta och högsta värde per person och hur många
-     som har det vanligaste värdet. Personer med olika tjänstgöringsgrad får naturligt olika antal pass. */
-  const act=persons.filter(x=>x.n);
-  const fairRow=(n,paper,how,f)=>{const v=act.map(f),h={};v.forEach(x=>h[x]=(h[x]||0)+1);
+     som har det vanligaste värdet. Kvällsmått räknas bland dem som kan arbeta kväll; vid blandad tjänstgöringsgrad
+     bedöms spridningen även inom varje tjänstgöringsgrad. */
+  const act=persons.filter(x=>x.n),actEve=act.filter(x=>x.canEve),mixedPct=new Set(act.map(x=>x.pct)).size>1;
+  const fairRow=(n,paper,how,f,opts)=>{opts=opts||{};
+    const pool=opts.eve&&actEve.length?actEve:act,v=pool.map(f),h={};v.forEach(x=>h[x]=(h[x]||0)+1);
     const lo=v.length?Math.min(...v):0,hi=v.length?Math.max(...v):0,top=Object.keys(h).sort((a,b)=>h[b]-h[a]||a-b)[0],same=v.length?h[top]:0;
-    return {n,paper,how,lo,hi,same,tot:v.length,val:lo===hi?`Lika för alla: ${lo}`:`${lo}–${hi} · ${same} av ${v.length} har ${top}`,st:hi-lo<=1?'ok':'warn'};};
+    const sum=v.reduce((a,b)=>a+b,0);
+    let spread=hi-lo;
+    if(mixedPct&&opts.fte&&pool.length){const byP=new Map();pool.forEach(x=>{const L=byP.get(x.pct)||[];L.push(f(x));byP.set(x.pct,L);});
+      let ms=0,any=false;byP.forEach(L=>{if(L.length>1){any=true;ms=Math.max(ms,Math.max(...L)-Math.min(...L));}});if(any)spread=ms;}
+    const notes=[];
+    if(opts.eve&&actEve.length&&actEve.length<act.length)notes.push(`bland de ${actEve.length} som kan ta kväll`);
+    if(mixedPct&&opts.fte)notes.push(`högst ±${spread} vid samma %`);
+    const baseVal=lo===hi?`Lika för alla: ${lo}`:`${lo}–${hi} · ${same} av ${v.length} har ${top}`;
+    return {n,paper,how,lo,hi,same,sum,avg:v.length?sum/v.length:0,f,tot:v.length,eve:!!opts.eve,fte:!!opts.fte,spread,
+      val:notes.length?`${baseVal} (${notes.join(', ')})`:baseVal,st:spread<=1?'ok':'warn'};};
   const fair=[
-    fairRow('1','Arbetsdagar','Antal pass per person i hela grundschemat.',x=>x.n),
-    fairRow('2','Kvällspass','Pass som slutar på kvällen.',x=>x.ev),
-    fairRow('3','Helgpass','Pass på lördag eller söndag.',x=>x.we),
-    fairRow('4','Kvällspass på helgen','Kvällspass på lördag eller söndag.',x=>x.weEve),
-    fairRow('5','Fredagskvällar','Kvällspass på fredag.',x=>x.friEve),
-    fairRow('6','Måndagsmorgnar','Morgonpass på måndag.',x=>x.monDay),
-    fairRow('7','Längsta arbetsperiod, dagar','Flest arbetsdagar i rad.',x=>x.maxRun),
-    fairRow('8','Längsta ledighet, dagar','Flest lediga dagar i rad.',x=>x.maxOff),
-    fairRow('9','Ensamma lediga dagar','Lediga dagar med arbete både dagen före och dagen efter.',x=>x.singles),
-    fairRow('10','Kvällar i rad','Flest kvällspass i rad.',x=>x.eveRun),
-    fairRow('11','Tyngsta vecka, timmar','Veckan med flest arbetstimmar.',x=>Math.round(x.maxWeek/60)),
-    fairRow('12','Timmar efter kl. 19','Arbetstid efter kl. 19 i hela grundschemat.',x=>Math.round(x.late/60)),
-    fairRow('13',`Vila under ${QUICK_REST} timmar`,'Antal gånger vilan mellan två pass är kortare än så.',x=>x.quick)];
+    fairRow('1','Arbetsdagar','Antal pass per person i hela grundschemat.',x=>x.n,{fte:true}),
+    fairRow('2','Kvällspass','Pass som slutar på kvällen.',x=>x.ev,{eve:true,fte:true}),
+    fairRow('3','Helgpass','Pass på lördag eller söndag.',x=>x.we,{fte:true}),
+    fairRow('4','Kvällspass på helgen','Kvällspass på lördag eller söndag.',x=>x.weEve,{eve:true,fte:true}),
+    fairRow('5','Fredagskvällar','Kvällspass på fredag.',x=>x.friEve,{eve:true,fte:true}),
+    fairRow('6','Fredagskvällar före kort ledig helg','Kvällspass på fredag före en ledig helg som är kortare än långledigheten. Helst inga: fredagskvällen går till dem som arbetar helgen eller börjar sin långledighet på lördagen.',x=>x.friOff,{eve:true}),
+    fairRow('7','Måndagsmorgnar','Morgonpass på måndag.',x=>x.monDay,{fte:true}),
+    fairRow('8','Längsta arbetsperiod, dagar','Flest arbetsdagar i rad.',x=>x.maxRun),
+    fairRow('9','Längsta ledighet, dagar','Flest lediga dagar i rad.',x=>x.maxOff),
+    fairRow('10','Ensamma lediga dagar','Lediga dagar med arbete både dagen före och dagen efter.',x=>x.singles),
+    fairRow('11','Kvällar i rad','Flest kvällspass i rad.',x=>x.eveRun,{eve:true}),
+    fairRow('12','Tyngsta vecka, timmar','Veckan med flest arbetstimmar.',x=>Math.round(x.maxWeek/60),{fte:true}),
+    fairRow('13','Timmar efter kl. 19','Arbetstid efter kl. 19 i hela grundschemat.',x=>Math.round(x.late/60),{eve:true,fte:true}),
+    fairRow('14',`Vila under ${QUICK_REST} timmar`,'Antal gånger vilan mellan två pass är kortare än så.',x=>x.quick)];
   return {fair,persons,flags,missG,gapH,gaps,daySpread,capacity,todo,hard,soft,shortWd,shortWe,needWd,needWe,dailyV,weeklyV,rules,rec,law,hoursOk,blockPct,maxRun,minGapAll,totAway,totN};
 }
 </script>
@@ -1317,14 +1402,14 @@ function applyProfile(){const st=S.settings,rs=document.documentElement.style;
   document.title=st.orgName?`${st.orgName} · Schemaplaneraren`:'Schemaplaneraren';}
 /* Byter hela tillståndet: efter en säkerhetskopia, demodata eller välkomstguiden. */
 function loadState(ns,msg){
-  runId++;setBusy(false);S=ns;hist=[];moved=new Set();closePop();closeSheet();welcome='';guide=null;tab='schema';week=0;
+  runId++;killWorkers();setBusy(false);S=ns;hist=[];moved=new Set();closePop();closeSheet();welcome='';guide=null;tab='schema';week=0;
   if(!S.example)persist();else{S.savedAt=null;store();}
   if(S.schedule&&Object.keys(S.schedule).length)refresh();
   else{M=buildModel(S);computeAll();A=analyze();renderAll();if(S.staff.length)solveFresh(false);}
   if(msg)toast(msg);
 }
 function resetAll(){
-  runId++;setBusy(false);try{[LS_KEY,...OLD_KEYS].forEach(k=>localStorage.removeItem(k));}catch(e){}
+  runId++;killWorkers();setBusy(false);try{[LS_KEY,...OLD_KEYS].forEach(k=>localStorage.removeItem(k));}catch(e){}
   S=defaults();hist=[];moved=new Set();closePop();closeSheet();welcome='start';guide=null;tab='welcome';resetArm=false;
   M=buildModel(S);computeAll();A=analyze();renderAll();window.scrollTo({top:0});
 }
@@ -1342,53 +1427,124 @@ function refresh(){M=buildModel(S);warmStart(S.schedule);computeAll();S.schedule
 function snapshot(){hist.push(JSON.stringify({locks:S.locks,schedule:S.schedule,staff:S.staff,settings:S.settings,stale:S.stale,example:S.example}));if(hist.length>30)hist.shift();}
 function undo(){if(busy||!hist.length)return;Object.assign(S,JSON.parse(hist.pop()));S=normalize(S);moved=new Set();closePop();persist();refresh();toast('Ångrat');}
 const yieldNow=()=>document.hidden?new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0);}):new Promise(r=>setTimeout(r,0));
-/* Kör optimeringen i små steg så att sidan inte fryser. Avbryts om den tar för lång tid. */
+
+/* Parallella Web Workers skapade direkt ur <script id="engine">, så sidan förblir en enda fil utan byggsteg.
+   Varje arbetare söker med eget slumpfrö och behåller det bästa tillståndet; det bästa schemat vinner.
+   Om Web Workers blockeras (t.ex. vid lokal filöppning) faller appen tyst tillbaka på huvudtråden. */
+let workerURL=null,activeWorkers=[],stopReq=false,busyKind='',busyThreads=1;
+function getWorkerURL(){
+  if(workerURL)return workerURL;
+  if(typeof Worker==='undefined'||typeof Blob==='undefined')return null;
+  const eng=$('#engine').textContent;
+  const code=eng+`\nlet stopped=false;\nself.onmessage=function(e){const d=e.data;if(d&&d.type==='stop'){stopped=true;return;}stopped=false;try{`+
+    `RNG=mulberry32(d.seed);M=buildModel(d.S);if(d.kind==='adjust'){warmStart(d.S.schedule);M.base=baseFrom(d.prev);}computeAll();greedyFill();`+
+    `const t0=performance.now();let i=0,best=null,bkt=-1;`+
+    `const step=()=>{try{const el=performance.now()-t0;if(!stopped&&i<d.iters&&el<d.budgetMs){`+
+    `const frac=Math.max(i/d.iters,el/d.budgetMs),T=Math.max(.01,d.T0*Math.pow(d.T1/d.T0,Math.min(1,frac)));`+
+    `const end=Math.min(d.iters,i+50000);for(;i<end;i++){trySwap(T);if(frac>=.8){const b=(M.it/50000)|0;if(b!==bkt){bkt=b;best=null;}if(i%500===0&&(!best||M.total<best.total))best=snapState();}}`+
+    `self.postMessage({type:'progress',frac});setTimeout(step,0);return;}`+
+    `if(best&&best.total<M.total)restoreState(best);`+
+    `strictLaw();greedyFill();let tb=snapState();for(let k=0;k<d.tailIters;k++){trySwap(d.tailT);if(M.total<tb.total)tb=snapState();}if(tb.total<M.total)restoreState(tb);finish();`+
+    `if(d.kind==='adjust'){M.base=null;computeAll();}const a=analyze();`+
+    `self.postMessage({type:'done',schedule:extract(),total:M.total,hard:a.hard});`+
+    `}catch(err){self.postMessage({type:'error',message:err&&err.message||String(err)});}};step();`+
+    `}catch(err){self.postMessage({type:'error',message:err&&err.message||String(err)});}};`;
+  try{workerURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}catch(e){workerURL=null;}
+  return workerURL;
+}
+function killWorkers(){activeWorkers.forEach(w=>{try{w.terminate();}catch(e){}});activeWorkers=[];}
+function stopSolve(){if(!busy||stopReq)return;stopReq=true;const b=$('#btnStop');if(b){b.disabled=true;b.textContent='Avslutar…';}
+  activeWorkers.forEach(w=>{try{w.postMessage({type:'stop'});}catch(e){}});}
+function runWorkers(opts,id){
+  const url=getWorkerURL();if(!url)return null;
+  const n=opts.workers,workers=[],prog=new Float64Array(n),results=[];
+  try{for(let k=0;k<n;k++)workers.push(new Worker(url));}
+  catch(e){workers.forEach(w=>{try{w.terminate();}catch(_){}});return null;}
+  activeWorkers=workers;
+  const baseSeed=(Math.random()*1e9)|0;
+  return new Promise((res,rej)=>{let done=0,failed=false;
+    workers.forEach((w,k)=>{
+      w.onmessage=ev=>{const m=ev.data;if(id!==runId||failed)return;
+        if(m.type==='progress'){prog[k]=m.frac;let s=0;for(let j=0;j<n;j++)s+=prog[j];setProgress(s/n);}
+        else if(m.type==='done'){results.push(m);prog[k]=1;let s=0;for(let j=0;j<n;j++)s+=prog[j];setProgress(s/n);
+          if(++done===n){killWorkers();results.sort((a,b)=>(a.hard-b.hard)||(a.total-b.total));res(results[0]);}}
+        else if(m.type==='error'){failed=true;killWorkers();rej(new Error(m.message));}};
+      w.onerror=ev=>{if(failed)return;failed=true;killWorkers();rej(new Error(ev.message||'Worker-fel'));};
+      w.postMessage({kind:opts.kind,S:opts.S,prev:opts.prev||null,seed:(baseSeed+k*7919)>>>0,iters:opts.iters,T0:opts.T0,T1:opts.T1,budgetMs:opts.budgetMs,tailIters:opts.tailIters,tailT:opts.tailT});
+    });});
+}
+/* Reserv på huvudtråden: kör optimeringen i små steg så att sidan inte fryser. */
 async function anneal(iters,T0,T1,budgetMs,id){
-  const t0=performance.now();let i=0;
-  while(i<iters){const el=performance.now()-t0;if(el>budgetMs)break;
+  const t0=performance.now();let i=0,best=null,bkt=-1;
+  while(i<iters&&!stopReq){const el=performance.now()-t0;if(el>budgetMs)break;
     const frac=Math.max(i/iters,el/budgetMs),T=Math.max(.01,T0*Math.pow(T1/T0,Math.min(1,frac)));
-    const end=Math.min(iters,i+15000);for(;i<end;i++)trySwap(T);
+    const end=Math.min(iters,i+15000);for(;i<end;i++){trySwap(T);
+      if(frac>=.8){const b=(M.it/50000)|0;if(b!==bkt){bkt=b;best=null;}if(i%500===0&&(!best||M.total<best.total))best=snapState();}}
     setProgress(frac);
     await yieldNow();if(id!==runId)return false;}
+  if(best&&best.total<M.total)restoreState(best);
   return true;
 }
+function finishTail(tailIters,tailT){
+  strictLaw();greedyFill();let tb=snapState();
+  for(let i=0;i<tailIters;i++){trySwap(tailT);if(M.total<tb.total)tb=snapState();}
+  if(tb.total<M.total)restoreState(tb);
+  finish();
+}
 // Medan motorn söker visar statusrutan vad som händer och hur långt den kommit, och schemat tonas ner.
-let busyKind='';
-function setBusy(b,kind){busy=b;busyKind=b?(kind||'fresh'):'';const nb=$('#btnNew');if(nb)nb.disabled=b;$('#progress').hidden=!b;if(b)$('#pbar').style.width='0%';
+function setBusy(b,kind,threads){busy=b;stopReq=false;busyKind=b?(kind||'fresh'):'';busyThreads=b?(threads||1):1;
+  const nb=$('#btnNew');if(nb)nb.disabled=b;$('#progress').hidden=!b;if(b)$('#pbar').style.width='0%';
   $('#tab-schema').classList.toggle('busy',b);if(b){renderStatus();setProgress(0);}}
 function setProgress(f){const pc=(Math.min(1,f)*100).toFixed(0)+'%';$('#pbar').style.width=pc;
   const sb=$('#sbar'),sp=$('#spct');if(sb)sb.style.width=pc;if(sp)sp.textContent=pc.replace('%',' %');}
 
 async function solveFresh(record){
-  if(busy)return;if(record)snapshot();const id=++runId;setBusy(true,'fresh');
+  if(busy)return;if(record)snapshot();const id=++runId;
+  const nW=Math.min(4,Math.max(1,(typeof navigator!=='undefined'&&navigator.hardwareConcurrency)||2));
+  const iters=scaleIters(S,S.settings.iterations*5);
+  const budgetMs=Math.min(45000,Math.round(25000*Math.max(1,iters/(S.settings.iterations*5))));
+  setBusy(true,'fresh',getWorkerURL()?nW:1);
   try{
-    RNG=mulberry32((Math.random()*1e9)|0);
-    M=buildModel(S);computeAll();greedyFill();
-    // Ett nytt grundschema läggs sällan, så sökningen får gå längre. Testerna visar att fem gånger längre sökning ger
-    // tydligt bättre schema (färre vikariepass, längre vila runt lediga helger, fler i hemgruppen).
-    if(!await anneal(S.settings.iterations*5,60,.3,30000,id))return;
-    strictLaw();greedyFill();for(let i=0;i<40000;i++)trySwap(.05);finish();
+    M=buildModel(S);
+    const wp=runWorkers({kind:'fresh',S,iters,T0:W.t0,T1:W.t1,budgetMs,tailIters:40000,tailT:.05,workers:nW},id);
+    if(wp){
+      const res=await wp;if(id!==runId)return;
+      S.schedule=res.schedule;M=buildModel(S);warmStart(S.schedule);computeAll();
+    }else{
+      RNG=mulberry32((Math.random()*1e9)|0);computeAll();greedyFill();
+      if(!await anneal(iters,W.t0,W.t1,budgetMs,id))return;
+      finishTail(40000,.05);
+    }
     S.schedule=extract();S.stale=false;A=analyze();moved=new Set();
     if(record||!S.example)persist();else store();
   }catch(e){console.error(e);toast('Något gick fel när schemat lades. Försök igen.');}
-  finally{if(id===runId){setBusy(false);if(!A&&M){A=analyze();}renderAll();}}
+  finally{killWorkers();if(id===runId){setBusy(false);if(!A&&M){A=analyze();}renderAll();}}
   if(id===runId&&record)toast('Schemat är omlagt',true);
 }
 /* Anpassar schemat efter en ändring: låsta rutor står kvar, resten justeras så att alla
    fortfarande får sina timmar och så få andra pass som möjligt flyttas. */
 async function adjust(prev,skipKey,msg){
-  if(busy)return;const id=++runId;setBusy(true,'adjust');
+  if(busy)return;const id=++runId;
+  const nW=Math.min(2,Math.max(1,(typeof navigator!=='undefined'&&navigator.hardwareConcurrency)||1));
+  const iters=scaleIters(S,250000);
+  setBusy(true,'adjust',getWorkerURL()?nW:1);
   try{
-    RNG=mulberry32((Math.random()*1e9)|0);
-    M=buildModel(S);warmStart(S.schedule);M.base=baseFrom(prev);computeAll();greedyFill();
-    if(!await anneal(250000,4,.1,2500,id))return;
-    strictLaw();greedyFill();for(let i=0;i<20000;i++)trySwap(.03);finish();M.base=null;computeAll();
+    M=buildModel(S);
+    const wp=runWorkers({kind:'adjust',S,prev,iters,T0:4,T1:.1,budgetMs:2500,tailIters:20000,tailT:.03,workers:nW},id);
+    if(wp){
+      const res=await wp;if(id!==runId)return;
+      S.schedule=res.schedule;M=buildModel(S);warmStart(S.schedule);computeAll();
+    }else{
+      RNG=mulberry32((Math.random()*1e9)|0);warmStart(S.schedule);M.base=baseFrom(prev);computeAll();greedyFill();
+      if(!await anneal(iters,4,.1,2500,id))return;
+      finishTail(20000,.03);M.base=null;computeAll();
+    }
     S.schedule=extract();A=analyze();
     moved=new Set();M.staff.forEach((x,p)=>{for(let d=0;d<M.N;d++){const a=(prev&&prev[x.id]||{})[d]||'',b=(S.schedule[x.id]||{})[d]||'';if(a!==b)moved.add(p*M.N+d);}});
     if(skipKey)skipKey.forEach(k=>moved.delete(k));
     persist();
   }catch(e){console.error(e);toast('Något gick fel. Ändringen är sparad, men schemat kunde inte anpassas.');}
-  finally{if(id===runId){setBusy(false);renderAll();}}
+  finally{killWorkers();if(id===runId){setBusy(false);renderAll();}}
   if(id!==runId)return;
   const n=moved.size;
   toast(msg+(n?` · ${n} ${n===1?'annan ruta':'andra rutor'} justerades`:''),true);
@@ -1422,8 +1578,9 @@ function renderBanner(){
 function renderStatus(){
   const el=$('#status');
   if(busy){const fresh=busyKind!=='adjust';el.className='status wait busy';
+    const note=fresh?(busyThreads>1?`Söker i ${busyThreads} parallella spår och väljer det bästa schemat.`:'Motorn prövar miljontals kombinationer för att hitta det bästa schemat.'):'Det tar några sekunder.';
     el.innerHTML=`<div class="shead"><span class="sicon spin">${ICON_WAIT}</span><span class="stext"><b>${fresh?'Lägger ett nytt schema':'Anpassar schemat'}</b>`+
-      `<span>${fresh?'Motorn prövar miljontals kombinationer för att hitta det bästa schemat. Det tar upp till en halv minut.':'Det tar några sekunder.'}</span></span><span class="spct" id="spct">0 %</span></div>`+
+      `<span>${note}</span></span><span class="spct" id="spct">0 %</span>${fresh?`<button class="btn small" id="btnStop"${stopReq?' disabled':''}>${stopReq?'Avslutar…':'Använd bästa hittills'}</button>`:''}</div>`+
       `<div class="strack"><div class="sbar" id="sbar"></div></div>`;return;}
   if(!M.P){el.className='status wait';
     el.innerHTML=`<div class="shead"><span class="sicon">${ICON_WAIT}</span><span class="stext"><b>Ingen personal ännu</b><span>Lägg till personal nedan, sedan läggs schemat.</span></span></div>`;return;}
@@ -1525,7 +1682,7 @@ function openDayPop(p,d,el){
     const own=m.U[m.unit[p]].groups,other=m.G.map((G,g)=>g).filter(g=>m.G[g].unit!==m.unit[p]);
     h+=`<div class="vrow"><span class="vl">${ICON_HOME}Grupp</span><div class="vbs">${own.map(g=>`<button class="vbtn${curG===g?' on':''}" data-act="bg" data-g="${g}">${esc(m.G[g].name)}${g===m.home[p]?' (hem)':''}</button>`).join('')}</div></div>`;
     if(other.length)h+=`<div class="vrow"><span class="vl muted small">Låna ut till en annan avdelning</span><div class="vbs">${other.map(g=>`<button class="vbtn${curG===g?' on':''}" data-act="bg" data-g="${g}">${esc(gFull(g))}</button>`).join('')}</div></div>`;}
-  h+=`<div class="sep"></div><button class="item${cur<0?' cur':''}" data-act="off"><i class="dot" style="background:var(--surface-3)"></i>Ledig${cur<0?'<span class="r">✓</span>':''}</button><div class="sep"></div>`;
+  h+=`<div class="sep"></div><button class="item${cur<0?' cur':''}" data-act="off"><i class="dot" style="background:var(--surface-3)"></i>Ledig${cur<0?'<span class="r">✓</span>':''}</button>`;
   if(m.lock[i]!==-2)h+=`<div class="sep"></div><button class="item" data-act="unlock" style="color:var(--accent)">Låt systemet välja igen</button>`;
   $('#pop').innerHTML=h;placePop(el);
 }
@@ -1591,6 +1748,18 @@ function openPerson(p,keep){
   const same=S.staff.filter(y=>y.group===x.group),teams=[0,1].map(k=>same.filter(y=>wgIndex(y)===k).length),wk=wgIndex(x);
   const opt=(v,lab,cur)=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${lab}</option>`;
   const hg=m.home[p];
+  const actAll=A.persons.filter(y=>y.n);
+  let peers=actAll,peerTitle='Jämfört med andra';
+  const sameUnitPct=actAll.filter(y=>y.unit===m.unit[p]&&y.pct===x.pct),samePct=actAll.filter(y=>y.pct===x.pct);
+  const diffUnits=m.U.length>1,diffPcts=new Set(actAll.map(y=>y.pct)).size>1;
+  if((diffUnits||diffPcts)&&sameUnitPct.length>=2){peers=sameUnitPct;peerTitle=`Jämfört med andra · ${x.pct} % i ${m.U[m.unit[p]].name} (${peers.length} pers.)`;}
+  else if(diffPcts&&samePct.length>=2){peers=samePct;peerTitle=`Jämfört med andra · ${x.pct} % (${peers.length} pers.)`;}
+  const fairHtml=s.n?`<div class="sec"><h3>${esc(peerTitle)}</h3><ul class="list">${A.fair.map(r=>{
+    if(r.eve&&!s.canEve)return `<li><span>${esc(r.paper)}</span><span class="val muted">– · arbetar inte kväll</span></li>`;
+    const pool=r.eve?peers.filter(y=>y.canEve):peers,vs=(pool.length?pool:peers).map(r.f);
+    const v=r.f(s),lo=Math.min(...vs),hi=Math.max(...vs),avg=vs.reduce((a,b)=>a+b,0)/vs.length;
+    const a=String(Math.round(avg*10)/10).replace('.',',');
+    return `<li><span>${esc(r.paper)}</span><span class="val">${v}<span class="muted"> · ${lo===hi?'lika för alla':`snitt ${a}, alla ${lo}–${hi}`}</span></span></li>`;}).join('')}</ul></div>`:'';
   // Överst: personens schema och hur hen har det. Under, i en egen yta: det man kan ändra.
   const order=personOrder(),oi=order.indexOf(p);
   showSheet(`<div class="shtop"><span class="small muted">${esc(gFull(hg))}</span><span class="shbtns"><button class="btn ghost icon" data-pstep="-1" title="Föregående person (pil upp)" aria-label="Föregående person"${oi<=0?' disabled':''}>↑</button><button class="btn ghost icon" data-pstep="1" title="Nästa person (pil ner)" aria-label="Nästa person"${oi<0||oi>=order.length-1?' disabled':''}>↓</button><button class="btn ghost" id="shEdit">Ändra</button><button class="btn ghost" id="shClose">Stäng</button></span></div>
@@ -1604,6 +1773,7 @@ function openPerson(p,keep){
     </div>
     <div class="sec"><h3>Hela perioden</h3>${cal}<p class="small muted">${s.weeks.map((h,w)=>`V${w+1} ${fmtDur(h)} h`).join(' · ')}</p></div>
     <div class="sec"><h3>Att titta på</h3>${issues.length?`<ul class="list">${issues.map(i=>`<li><i class="sev ${i.sev}"></i><span>${esc(i.text)}</span><span class="when">${esc(i.when)}</span></li>`).join('')}</ul>`:'<p class="small muted">Inget att anmärka.</p>'}</div>
+    ${fairHtml}
     <div class="sec"><h3>Återhämtning</h3><ul class="list">${rec.map(r=>`<li><span>${r[0]}</span><span class="val">${r[1]}</span></li>`).join('')}</ul></div>
     <section class="zone" id="shZone" aria-label="Ändra uppgifter och begränsningar">
       <div class="zhead"><h3>Ändra uppgifter och begränsningar</h3><p class="fhint">Ändringar sparas direkt, och schemat läggs om när du klickar Uppdatera schemat.</p></div>
@@ -1987,6 +2157,7 @@ $('#btnExcel').onclick=exportExcel;
 $('#btnUndo').onclick=undo;
 $('#toast').addEventListener('click',e=>{if(e.target.id==='toastUndo'){$('#toast').hidden=true;undo();}});
 $('#status').addEventListener('click',e=>{
+  if(e.target.closest('#btnStop')){stopSolve();return;}
   if(e.target.closest('#sToggle')){todoOpen=!todoOpen;renderStatus();return;}
   const b=e.target.closest('button[data-k]');if(!b)return;const it=statusItems[+b.dataset.k];if(!it)return;
   if(it.p>=0)openPerson(it.p);else if(it.d>=0){mode='vecka';week=M.days[it.d].w;renderSchema();}

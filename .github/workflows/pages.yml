@@ -24,8 +24,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Motorn
+      - name: Motorn (alla scenarier, hårda regler)
         run: node tests/run.js --quick
+      - name: Motorn (kvalitetsgränser)
+        run: node tests/run.js --gated --seeds=1
+      - name: Rättvisa
+        run: node tests/fair.js --seeds=2
       - name: Gränssnittet
         run: node tests/ui.js
         env:
