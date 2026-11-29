@@ -105,9 +105,15 @@ function expect(cond,msg){if(!cond)throw new Error(msg);}
       await js('document.getElementById("shClose").click();document.getElementById("bnUpdate").click()');
       await waitFor(idle,20000,'uppdateringen');
       expect(!(await js('S.stale')),'schemat är fortfarande inaktuellt');});
-    await step('Hela perioden visar alla personer',async()=>{
+    await step('Hela perioden visar alla personer och Rättvisa visar fördelning och balans',async()=>{
       await js('document.querySelector("#modeSeg [data-mode=period]").click()');
-      expect(await js('document.querySelectorAll(".prow").length===M.P'),'fel antal rader');
+      expect(await js('document.querySelectorAll(".prow").length===M.P&&document.querySelectorAll(".c.free.lo").length>0'),'fel antal rader eller saknar långledighet');
+      await js('document.querySelector("#modeSeg [data-mode=rattvisa]").click()');
+      const ft=await js('document.getElementById("schemaView").innerText');
+      expect(ft.includes('Fördelning mellan kollegor')&&ft.includes('Sammanlagd balans per person')&&/Lika för alla|Så jämnt det går/.test(ft),'rättvisevyn saknar innehåll');
+      expect(await js('document.querySelectorAll(".ftbl tbody tr").length===M.P'),'rättvisetabellen visar inte alla personer');
+      await js('document.querySelector("[data-fsort=name]").click()');
+      expect(await js('fairSort==="name"'),'sortering i rättvisetabellen fungerade inte');
       await js('document.querySelector("#modeSeg [data-mode=vecka]").click()');});
     await step('Inställningar: bemanningskurvan visas, en tid läggs till och ångras',async()=>{
       await js('document.querySelector("#mainNav [data-tab=regler]").click()');

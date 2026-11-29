@@ -33,7 +33,9 @@ function run(key,seed){
   for(let i=0;i<40000;i++){E.trySwap(.05);if(E.M.total<tb.total)tb=E.snapState();}
   if(tb.total<E.M.total)E.restoreState(tb);E.finish();
   const A=E.analyze();
-  return {key,seed,fair:A.fair.map(r=>({paper:r.paper,lo:r.lo,hi:r.hi,sum:r.sum,off:r.tot-r.same})),hoursOk:A.hoursOk,P:A.persons.length,
+  return {key,seed,fair:A.fair.map(r=>({paper:r.paper,lo:r.lo,hi:r.hi,sum:r.sum,off:r.tot-r.same})),
+    fScore:A.fairSummary.score,fOpt:`${A.fairSummary.optN}/${A.fairSummary.keyN}`,fMaxB:Math.round(A.fairSummary.maxAbsBurden*10)/10,
+    hoursOk:A.hoursOk,P:A.persons.length,
     vila:A.persons.reduce((a,x)=>a+x.quick,0),mitt:A.totN-A.persons.reduce((a,x)=>a+x.edgeN,0),gapWd:Math.round(A.shortWd/6)/10,gapWe:Math.round(A.shortWe/6)/10,hard:A.hard};
 }
 // Ett barn per körning, så att alla kärnor används.
@@ -54,6 +56,7 @@ Promise.all(jobs).then(rs=>{let bad=0;
     const fi=R[0].fair.findIndex(f=>f.paper==='Fredagskvällar före kort ledig helg');
     if(fi>=0)console.log('  '+'  – totalt i schemat'.padEnd(30)+R.map(r=>`${r.fair[fi].sum}`.padEnd(14)).join(''));
     console.log('  '+'Summa skillnader (GATE-mått)'.padEnd(30)+R.map(r=>`${r.fair.reduce((a,f)=>a+(GATE[f.paper]!==undefined?f.hi-f.lo:0),0)}`.padEnd(14)).join(''));
+    console.log('  '+'Rättvisepoäng / optimalt / maxB'.padEnd(30)+R.map(r=>`${r.fScore} (${r.fOpt}, ±${r.fMaxB})`.padEnd(14)).join(''));
     console.log('  '+'Rätt timmar'.padEnd(30)+R.map(r=>`${r.hoursOk}/${r.P}`.padEnd(14)).join(''));
     console.log('  '+'Kort vila / mitt på dagen'.padEnd(30)+R.map(r=>`${r.vila} / ${r.mitt}`.padEnd(14)).join(''));
     console.log('  '+'Lucka vardag / helg, h'.padEnd(30)+R.map(r=>`${r.gapWd} / ${r.gapWe}`.padEnd(14)).join(''));
