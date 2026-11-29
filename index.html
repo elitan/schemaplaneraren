@@ -278,6 +278,27 @@ table.wt{border-collapse:separate;border-spacing:0;width:100%;min-width:780px;fo
 .fme-tile small{font-size:12px;color:var(--ink-2)}
 .fme-tile.ok small{color:var(--ok);font-weight:550}
 .fme-tile.warn small{color:var(--warn);font-weight:550}
+.prac{display:flex;flex-direction:column;gap:10px}
+.prac-head{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:5px}
+.prac-head.hi{background:color-mix(in srgb,var(--warn-tint) 60%,var(--surface));border-color:color-mix(in srgb,var(--warn) 26%,var(--line))}
+.prac-head.lo,.prac-head.eq{background:color-mix(in srgb,var(--ok-tint) 55%,var(--surface));border-color:color-mix(in srgb,var(--ok) 24%,var(--line))}
+.prac-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.prac-title{font-size:14px;font-weight:650;color:var(--ink);line-height:1.35}
+.prac-sub{font-size:12.5px;color:var(--ink-2);line-height:1.45}
+.prac-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.prac-cols.one{grid-template-columns:1fr}
+.prac-col{border-radius:10px;padding:11px 13px;display:flex;flex-direction:column;gap:8px;border:1px solid var(--line)}
+.prac-col.hi{background:var(--warn-tint);border-color:color-mix(in srgb,var(--warn) 26%,transparent)}
+.prac-col.lo{background:var(--ok-tint);border-color:color-mix(in srgb,var(--ok) 26%,transparent)}
+.prac-col h4{font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.prac-col.hi h4{color:var(--warn)}
+.prac-col.lo h4{color:var(--ok)}
+.prac-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.prac-item b{display:block;font-size:13px;font-weight:600;color:var(--ink)}
+.prac-item span{display:block;font-size:12px;color:var(--ink-2);line-height:1.35;margin-top:1px}
+.prac-same{font-size:12.5px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 12px;line-height:1.45}
+.prac-same b{color:var(--ok);font-weight:650}
+#sheet .prac-cols{grid-template-columns:1fr}
 .fcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 .fcard-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .fcard-h h3{font-size:15.5px}
@@ -580,7 +601,7 @@ textarea.paste{width:100%;min-height:160px;border:1px solid var(--line-2);border
   .wt .nmc{min-width:130px;width:130px}
   .stgrid{grid-template-columns:1fr repeat(5,40px)}
   .stgrid input{width:40px}
-  .fme-grid{grid-template-columns:1fr}
+  .fme-grid,.prac-cols{grid-template-columns:1fr}
   .fme-sel,.fsearch{width:100%}
   .frow-d{grid-template-columns:1fr;gap:6px}
   .fopt{align-items:flex-start;text-align:left}
@@ -2003,6 +2024,135 @@ function fairBucketsHtml(r,st,m,labeled){
     return `<span class="fbuck${isOpt?' opt':''}" title="${esc(tip)}"><b>${esc(lbl)}</b>${dots}</span>`;
   }).join('');
 }
+/* Konkret praktisk sammanfattning per individ: vad "tyngre" eller "lättare" faktiskt betyder i pass, dagar och timmar. */
+function personPractice(p){
+  const m=M,a=A,s=a.persons[p],st=m.staff[p],f=s.fair;
+  const peers=(f&&f.peerIdxs?f.peerIdxs:a.persons.filter(y=>y.n).map(y=>y.p)).map(q=>a.persons[q]);
+  const ePeers=peers.filter(y=>y.canEve),ep=ePeers.length?ePeers:peers;
+  const wkH=x=>x.wkRestN?x.wkRestSum/x.wkRestN/60:0;
+  const rng=(list,fn)=>{const vs=list.map(fn);return {lo:Math.min(...vs),hi:Math.max(...vs),avg:vs.reduce((u,v)=>u+v,0)/vs.length};};
+  const modeOf=(list,fn)=>{const c=new Map();list.forEach(x=>{const v=fn(x);c.set(v,(c.get(v)||0)+1);});
+    let best=fn(list[0]),bn=-1;for(const [v,n] of c){if(n>bn||(n===bn&&v<best)){best=v;bn=n;}}return best;};
+  const rWe=rng(peers,x=>x.we),rWeE=rng(ep,x=>x.weEve),rEv=rng(ep,x=>x.ev),rFri=rng(ep,x=>x.friEve);
+  const rMon=rng(peers,x=>x.monDay),rLo=rng(peers,x=>x.maxOff),rSing=rng(peers,x=>x.singles),rRun=rng(peers,x=>x.maxRun);
+  const rQk=rng(peers,x=>x.quick),rAw=rng(peers,x=>x.away),rPk=rng(peers,x=>Math.round(x.maxWeek/60)),rWk=rng(peers,wkH);
+  const tFri=modeOf(ep,x=>x.friEve),tQk=modeOf(peers,x=>x.quick),tSing=modeOf(peers,x=>x.singles);
+  const tAw=modeOf(peers,x=>x.away),tEv=modeOf(ep,x=>x.ev),tMon=modeOf(peers,x=>x.monDay),tWeE=modeOf(ep,x=>x.weEve),tRun=modeOf(peers,x=>x.maxRun);
+  const heavier=[],lighter=[],same=[];
+  const gName=m.G[m.home[p]].name;
+  // Vad som är tyngre än typisk kollega
+  if(s.canEve&&s.friEve>tFri){const d=s.friEve-tFri;
+    heavier.push({w:10,t:d===1?'1 extra fredagskväll':`${d} extra fredagskvällar`,s:d===1?'1 extra fre-kväll':`${d} extra fre-kvällar`,
+      d:`Du har ${s.friEve} på ${m.WK} veckor — de flesta kollegor har ${tFri}.`});}
+  if(s.quick>tQk){const d=s.quick-tQk;
+    heavier.push({w:9,t:d===1?'1 kort vila (kväll → morgon)':`${d} korta vilor (kväll → morgon)`,s:d===1?'1 kort vila':`${d} korta vilor`,
+      d:`Vila under ${QUICK_REST} timmar ${s.quick===1?'1 gång':s.quick+' gånger'} — de flesta har ${tQk===0?'inga alls':tQk}.`});}
+  if(s.singles>tSing){const d=s.singles-tSing;
+    heavier.push({w:8,t:d===1?'1 extra strödag':`${d} extra strödagar`,s:d===1?'1 extra strödag':`${d} extra strödagar`,
+      d:`Du har ${s.singles} ensamma lediga dagar istället för ${tSing} som de flesta kollegor.`});}
+  if(s.away>tAw){const d=s.away-tAw;
+    heavier.push({w:7,t:d===1?'1 pass i annan grupp':`${d} pass i annan grupp`,s:d===1?'1 pass i annan grupp':`${d} i annan grupp`,
+      d:`Hjälper till ${s.away===1?'1 gång':s.away+' gånger'} utanför ${gName} — de flesta jobbar bara i sin egen grupp.`});}
+  if(s.canEve&&s.weEve>tWeE){const d=s.weEve-tWeE;
+    heavier.push({w:8,t:d===1?'1 extra helgkväll':`${d} extra helgkvällar`,s:d===1?'1 extra helgkväll':`${d} extra helgkvällar`,
+      d:`Du har ${s.weEve} helgkvällar — de flesta har ${tWeE}.`});}
+  if(s.canEve&&s.ev>tEv){const d=s.ev-tEv;
+    heavier.push({w:6,t:d===1?'1 extra kvällspass':`${d} extra kvällspass`,s:d===1?'1 extra kväll':`${d} extra kvällar`,
+      d:`Du har ${s.ev} kvällar mot kollegornas vanligaste ${tEv} (alla ligger på ${rEv.lo}–${rEv.hi}).`});}
+  if(s.monDay>tMon){const d=s.monDay-tMon;
+    heavier.push({w:5,t:d===1?'1 extra måndagsmorgon':`${d} extra måndagsmorgnar`,s:d===1?'1 extra måndagsmorgon':`${d} extra mån-morgnar`,
+      d:`Du börjar tidigt ${s.monDay} måndagar mot kollegornas vanligaste ${tMon}.`});}
+  if(s.maxRun>tRun){
+    heavier.push({w:7,t:`Upp till ${s.maxRun} dagar i rad`,s:`${s.maxRun} dagar i rad`,
+      d:`De flesta kollegor jobbar högst ${tRun} dagar i rad.`});}
+  const pkH=Math.round(s.maxWeek/60),pkAvg=Math.round(rPk.avg);
+  if(rPk.hi-rPk.lo>=2&&pkH>=pkAvg+2){
+    const loWhy=st.lo!=null&&m.loLen===3&&(st.lo>>1)===0?' (beror på att din långledighet ligger fre–sön)':'';
+    heavier.push({w:4,t:`En tyngre vecka (${pkH} h)`,s:`en vecka på ${pkH} h`,
+      d:`Snittet är ${fmtH(S.settings.fullTime*st.pct/100)} h/v för alla, men din tyngsta enskilda vecka blir ${pkH} h${loWhy}.`});}
+  const wkMine=Math.round(wkH(s)),wkAvg=Math.round(rWk.avg);
+  if(s.wkRestN&&wkAvg-wkMine>=3){
+    heavier.push({w:3,t:`Ca ${wkAvg-wkMine} h kortare ledig helg`,s:`-${wkAvg-wkMine} h helgvila`,
+      d:`Dina lediga helger ger i snitt ${wkMine} h sammanhängande vila mot snittet ${wkAvg} h.`});}
+  // Vad som är lättare än andra kollegor (och väger upp)
+  if(rQk.hi>0&&s.quick<rQk.hi&&s.quick<=tQk){const nW=peers.filter(y=>y.quick>s.quick).length;
+    lighter.push({w:9,t:s.quick===0?'Slipper korta vilor helt':`Bara ${s.quick} kort vila`,s:s.quick===0?'0 korta vilor':`bara ${s.quick} kort vila`,
+      d:s.quick===0?`0 gånger under ${QUICK_REST} timmar (${nW} kollegor har det).`:`Färre än kollegor som har ${rQk.hi}.`});}
+  if(rAw.hi>0&&s.away<rAw.hi&&s.away<=tAw){const nW=peers.filter(y=>y.away>s.away).length;
+    lighter.push({w:7,t:s.away===0?'Bara pass i din egen grupp':`Bara ${s.away} i annan grupp`,s:s.away===0?'bara egen grupp':`bara ${s.away} i annan grupp`,
+      d:s.away===0?`Alla dina ${s.n} pass ligger i ${gName} (${nW} kollegor hjälper till i annan grupp).`:`Färre utlåningar än kollegor med ${rAw.hi}.`});}
+  if(s.canEve&&rFri.hi>rFri.lo&&s.friEve===rFri.lo){const nM=ep.filter(y=>y.friEve>s.friEve).length;
+    lighter.push({w:8,t:s.friEve===0?'Inga fredagskvällar alls':`Bara ${s.friEve} fredagskväll`,s:s.friEve===0?'0 fre-kvällar':`bara ${s.friEve} fre-kväll`,
+      d:`${nM} kollegor har ${rFri.hi} fredagskvällar på ${m.WK} veckor.`});}
+  if(rSing.hi>rSing.lo&&s.singles===rSing.lo){const nM=peers.filter(y=>y.singles>s.singles).length;
+    lighter.push({w:7,t:`Färre strödagar (${s.singles} st)`,s:`bara ${s.singles} strödagar`,
+      d:`${nM} kollegor har ${rSing.hi} ensamma lediga dagar.`});}
+  if(s.canEve&&s.ev<tEv){const d=tEv-s.ev;
+    lighter.push({w:8,t:d===1?`1 färre kvällspass (${s.ev} st)`:`${d} färre kvällspass (${s.ev} st)`,s:`${d} färre kväll${d===1?'':'ar'}`,
+      d:`De flesta kollegor har ${tEv} kvällar.`});}
+  if(rPk.hi-rPk.lo>=2&&pkAvg-pkH>=2){
+    lighter.push({w:6,t:`Ingen tung toppvecka (högst ${pkH} h)`,s:`max ${pkH} h/vecka`,
+      d:`Ingen enskild vecka över ${pkH} h — många kollegor har en vecka på ${rPk.hi} h.`});}
+  if(s.wkRestN&&wkMine-wkAvg>=3){
+    lighter.push({w:6,t:`Ca ${wkMine-wkAvg} h längre ledig helg`,s:`+${wkMine-wkAvg} h helgvila`,
+      d:`Dina lediga helger ger i snitt ${wkMine} h sammanhängande vila mot snittet ${wkAvg} h.`});}
+  if(rMon.hi>rMon.lo&&s.monDay===rMon.lo){const nM=peers.filter(y=>y.monDay>s.monDay).length;
+    lighter.push({w:4,t:s.monDay===0?'Inga måndagsmorgnar':`Bara ${s.monDay} måndagsmorgon`,s:`bara ${s.monDay} mån-morgon`,
+      d:`${nM} kollegor har ${rMon.hi} måndagsmorgnar.`});}
+  heavier.sort((u,v)=>v.w-u.w);lighter.sort((u,v)=>v.w-u.w);
+  // Vad som är exakt lika för alla kollegor i jämförelsegruppen
+  if(s.hoursOk)same.push(`${fmtDur(s.mins)} h (${fmtH(S.settings.fullTime*st.pct/100)} h/v)`);
+  if(peers.every(y=>y.n===s.n))same.push(`${s.n} pass`);
+  if(rWe.lo===rWe.hi&&(!s.canEve||rWeE.lo===rWeE.hi))same.push(`${s.we} helgpass${s.canEve?` (${s.weEve} kvällar)`:''}`);
+  if(rLo.lo===rLo.hi)same.push(`${s.maxOff} dagar långledighet`);
+  if(rRun.lo===rRun.hi)same.push(`högst ${s.maxRun} dagar i rad`);
+  const lc=x=>x[0].toLowerCase()+x.slice(1);
+  // Tydlig rubrik och kort förklaring av vad betyget innebär i praktiken
+  let headline='Ligger mitt bland kollegorna',sub='Små skillnader i enskilda pass tar ut varandra — i praktiken har du ett helt genomsnittligt schema.';
+  if(peers.length<=1){headline='Ensam med den här tjänstgöringsgraden';sub=`Inga andra i ${m.U[s.unit].name} har ${st.pct} % att jämföra direkt med.`;}
+  else if(f&&f.cls==='hi'){
+    const hTxt=heavier.slice(0,2).map(x=>lc(x.t)).join(' och ');
+    const lTxt=lighter.slice(0,2).map(x=>lc(x.t)).join(' och ');
+    headline=hTxt?`I praktiken: ${hTxt}`:'Något tyngre än snittet på några smådetaljer';
+    sub=(lTxt?`Väger upp: ${lTxt}. `:'')+(same.length?'Arbetstid, antal pass och helger är exakt lika.':'');
+  }else if(f&&f.cls==='lo'){
+    const lTxt=lighter.slice(0,2).map(x=>lc(x.t)).join(' och ');
+    const hTxt=heavier.slice(0,1).map(x=>lc(x.t)).join('');
+    headline=lTxt?`I praktiken: ${lTxt}`:'Lite mjukare schema än snittet den här perioden';
+    sub=(hTxt?`Enda som är lite tyngre: ${hTxt}. `:'')+'Samma arbetstid och antal pass som kollegorna, men lite mjukare vilor eller veckor.';
+  }else if(heavier.length&&lighter.length){
+    sub=`${heavier[0].t} vägs upp av ${lc(lighter[0].t)}.`;
+  }
+  // Kort enradstext till kollegatabellen
+  let shortNote='Mitt bland kollegorna — små skillnader tar ut varandra';
+  if(f&&f.cls==='hi'){
+    const hs=heavier.slice(0,2).map(x=>x.s).join(' och '),ls=lighter.slice(0,2).map(x=>x.s).join(' och ');
+    shortNote=hs?(ls?`${hs[0].toUpperCase()+hs.slice(1)} · vägs upp av ${ls}`:hs[0].toUpperCase()+hs.slice(1)):f.note;
+  }else if(f&&f.cls==='lo'){
+    const ls=lighter.slice(0,2).map(x=>x.s).join(' och '),hs=heavier.slice(0,1).map(x=>x.s).join('');
+    shortNote=ls?(hs?`${ls[0].toUpperCase()+ls.slice(1)} · men ${hs}`:ls[0].toUpperCase()+ls.slice(1)):f.note;
+  }else if(heavier.length&&lighter.length){
+    shortNote=`${heavier[0].s[0].toUpperCase()+heavier[0].s.slice(1)} vägs upp av ${lighter[0].s}`;
+  }
+  return {heavier:heavier.slice(0,4),lighter:lighter.slice(0,4),same,headline,sub,shortNote,peers,ep,rWe,rWeE,rEv,rFri,rLo,rSing,rRun,rQk,rAw};
+}
+function practiceHtml(p,opts){
+  const a=A,s=a.persons[p],f=s.fair,pr=personPractice(p);
+  const cls=f?f.cls:'eq';
+  const showHi=pr.heavier.length>0,showLo=pr.lighter.length>0;
+  const colsHtml=(showHi||showLo)?`<div class="prac-cols${showHi&&showLo?'':' one'}">`+
+    (showHi?`<div class="prac-col hi"><h4>↑ Lite tyngre än kollegorna</h4><ul class="prac-list">${pr.heavier.map(x=>`<li class="prac-item"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></li>`).join('')}</ul></div>`:'')+
+    (showLo?`<div class="prac-col lo"><h4>↓ Lättare än kollegorna${showHi?' — väger upp':''}</h4><ul class="prac-list">${pr.lighter.map(x=>`<li class="prac-item"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></li>`).join('')}</ul></div>`:'')+
+    `</div>`:'';
+  const sameHtml=pr.same.length?`<div class="prac-same"><b>✓ Exakt lika som kollegorna:</b> ${esc(pr.same.join(' · '))}</div>`:'';
+  return `<div class="prac">
+    <div class="prac-head ${cls}">
+      <div class="prac-top"><span class="prac-title">${esc(pr.headline)}</span>${opts&&opts.bar?balanceBar(f):''}</div>
+      <div class="prac-sub">${esc(pr.sub)}</div>
+    </div>
+    ${colsHtml}${sameHtml}
+  </div>`;
+}
 function fairTableRows(pool){
   const m=M,q=fairQuery.trim().toLowerCase();
   const cols={
@@ -2020,9 +2170,9 @@ function fairTableRows(pool){
   const sorted=[...filtered].sort((x,y)=>{const av=curCol.fn(x),bv=curCol.fn(y);
     return (curCol.str?String(av).localeCompare(String(bv),'sv'):av-bv)*fairSortDir||m.staff[x.p].name.localeCompare(m.staff[y.p].name,'sv');});
   if(!sorted.length)return `<tr><td colspan="9" style="text-align:center;padding:18px;color:var(--muted)">Ingen personal matchar ”${esc(fairQuery.trim())}”.</td></tr>`;
-  return sorted.map(x=>{const p=x.p,st=m.staff[p],f=x.fair,sel=p===fairMe;
+  return sorted.map(x=>{const p=x.p,st=m.staff[p],f=x.fair,sel=p===fairMe,pr=personPractice(p);
     return `<tr${sel?' class="fme-row"':''}><td><button class="who" data-p="${p}"><span class="av">${esc(initials(st.name))}</span><span class="nmw"><b>${esc(st.name)}</b><small>${esc(m.G[m.home[p]].name)} · ${st.pct} %</small></span></button></td>`+
-      `<td>${balanceBar(f)}<div class="bnote">${esc(f?f.note:'')}</div></td>`+
+      `<td>${balanceBar(f)}<div class="bnote">${esc(pr.shortNote)}</div></td>`+
       `<td>${x.canEve?x.ev:'–'}</td><td>${x.we}${x.canEve?` (${x.weEve} kv)`:''}</td><td>${x.singles}</td><td>${x.quick}</td><td>${x.maxRun} d</td><td>${x.away}</td>`+
       `<td><button class="fme-btn" data-fme="${p}">${sel?'Vald':'Jämför'}</button></td></tr>`;
   }).join('');
@@ -2094,9 +2244,10 @@ function fairnessView(){
       ['Kort vila & annan grupp',`${s.quick===0?'0 korta vilor':s.quick===1?'1 kort vila':s.quick+' korta vilor'} · ${s.away===0?'bara egen grupp':s.away+' i annan grupp'}`,tQkAw]];
     const peerDesc=`Jämfört med ${Math.max(0,peers.length-1)} kollegor i ${m.U[s.unit].name} (${st.pct} %)`;
     meBody=`<div class="fme-banner">
-        <div class="fme-who"><span class="av">${esc(initials(st.name))}</span><div><b>${esc(st.name)} · ${esc(m.G[m.home[fairMe]].name)}</b><small>${esc(peerDesc)}</small><div class="fme-verdict">${esc(f?f.note:'')}</div></div></div>
+        <div class="fme-who"><span class="av">${esc(initials(st.name))}</span><div><b>${esc(st.name)} · ${esc(m.G[m.home[fairMe]].name)}</b><small>${esc(peerDesc)}</small></div></div>
         <div>${balanceBar(f)}</div>
       </div>
+      ${practiceHtml(fairMe)}
       <div class="fme-grid">${tiles.map(([lab,val,st2])=>`<div class="fme-tile${st2.cls?' '+st2.cls:''}"><span>${esc(lab)}</span><b>${esc(val)}</b><small>${esc(st2.txt)}</small></div>`).join('')}</div>`;
   }
   // Vardagsvy: de viktigaste punkterna för personal på golvet (utan fackspråk).
@@ -2262,12 +2413,13 @@ function openPerson(p,keep){
   const hg=m.home[p];
   const peers=s.fair?s.fair.peerIdxs.map(q=>A.persons[q]):A.persons.filter(y=>y.n);
   const peerTitle=s.fair?s.fair.peerTitle:'Jämfört med andra';
-  const balCard=s.fair?`<div class="bcard"><div class="bcard-top"><span class="small muted">Sammanlagd balans mot kollegor</span>${balanceBar(s.fair)}</div><p class="bnote">${esc(s.fair.note)}</p></div>`:'';
-  const fairHtml=s.n?`<div class="sec"><h3>${esc(peerTitle)}</h3>${balCard}<ul class="list">${A.fair.map(r=>{
+  const pracCard=s.n?practiceHtml(p,{bar:true}):'';
+  const allRowsHtml=`<ul class="list">${A.fair.map(r=>{
     if(r.eve&&!s.canEve)return `<li><span>${esc(r.paper)}</span><span class="val muted">– · arbetar inte kväll</span></li>`;
     const st2=fairStatsFor(peers,r),v=r.f(s),a=String(Math.round(st2.avg*10)/10).replace('.',',');
     const optTag=st2.opt==='equal'?'lika för alla':st2.opt==='min'?`så jämnt det går (${st2.lo}–${st2.hi})`:`snitt ${a}, alla ${st2.lo}–${st2.hi}`;
-    return `<li><span>${esc(r.paper)}</span><span class="val">${v}${r.unit||''}<span class="muted"> · ${optTag}</span></span></li>`;}).join('')}</ul></div>`:'';
+    return `<li><span>${esc(r.paper)}</span><span class="val">${v}${r.unit||''}<span class="muted"> · ${optTag}</span></span></li>`;}).join('')}</ul>`;
+  const fairHtml=s.n?`<div class="sec"><h3>${esc(peerTitle)}</h3>${pracCard}<details class="fdetails"><summary>Visa alla ${A.fair.length} siffror mot kollegor</summary><div class="fdetails-body">${allRowsHtml}</div></details></div>`:'';
   // Överst: personens schema och hur hen har det. Under, i en egen yta: det man kan ändra.
   const order=personOrder(),oi=order.indexOf(p);
   showSheet(`<div class="shtop"><span class="small muted">${esc(gFull(hg))}</span><span class="shbtns"><button class="btn ghost icon" data-pstep="-1" title="Föregående person (pil upp)" aria-label="Föregående person"${oi<=0?' disabled':''}>↑</button><button class="btn ghost icon" data-pstep="1" title="Nästa person (pil ner)" aria-label="Nästa person"${oi<0||oi>=order.length-1?' disabled':''}>↓</button><button class="btn ghost" id="shEdit">Ändra</button><button class="btn ghost" id="shClose">Stäng</button></span></div>
