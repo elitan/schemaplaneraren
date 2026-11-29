@@ -763,7 +763,7 @@ const W={
   //    helgkvällar (fairWe), fredagskvällar (fairFri), måndagsmorgnar (fairMon), tyngsta vecka (fairPeak),
   //    kort helgvila (fairWkRest) samt sammanlagd belastning per person (fairTotal, nollcentrerad så ingen får tyngst på allt).
   //    Timmar efter 19 (late) styr inte passlängden (annars kortas kvällspassen och ger luckor), men jämnas ut i veckobyten.
-  away:140,awaySq:70,fair:200,fairWe:400,fairFri:600,friOff:3500,fairMon:600,fairPeak:4,fairWkRest:2.5,fairTotal:30,daysOver:200,shift:10,stab:12,mid:80,late:0,
+  away:140,awaySq:70,fair:200,fairWe:400,fairFri:600,friOff:3500,fairMon:600,fairPeak:4,fairWkRest:2.5,fairTotal:30,fairTotalHi:90,fairTail:45,daysOver:200,shift:10,stab:12,mid:80,late:0,
   // Sökningen: start- och sluttemperatur för glödgningen, och hur ofta ett drag följs av att personens andra pass
   // justeras så att timmarna går jämnt ut igen.
   t0:250,t1:.3,fixP:.3};
@@ -1164,9 +1164,12 @@ function fairness(p,c,out){const m=M,w=m.w,dE=c.ev-m.shareE[p]*c.n,dW=c.weEve-m.
     const dPk=(c.maxWeek/60-m.peakT[p]),dS=c.singles-m.singT[p],dAw=c.away-m.awayT[p],dQk=c.quick-m.quickT[p];
     const wrH=c.wkRestN?c.wkRestSum/c.wkRestN/60:m.wkRestT[p],dWr=wrH-m.wkRestT[p];
     pen+=w.fairPeak*dPk*dPk+(dWr<0?w.fairWkRest*dWr*dWr:0);
-    // Nollcentrerad sammanlagd avvikelse, skalad per fyraveckorsperiod (m.NB) så att 8-veckorsscheman får samma balans.
-    const B=.6*dE+.8*dW+1.0*dF+.75*dM+.7*dS+.15*dPk+.5*dAw+.8*dQk-.08*dWr;
-    pen+=w.fairTotal*B*B/m.NB;}
+    // Nollcentrerad sammanlagd avvikelse som skruvas upp när sökningen svalnar (m.fairRamp: 0 → 1 under T=15 → 3):
+    // först löses bemanningen helt ostört, sedan balanseras helheten så att tyngre på ett mått kompenseras på andra.
+    const r=m.fairRamp||0,ft=w.fairTotal+r*((w.fairTotalHi||w.fairTotal)-w.fairTotal),ftail=r*(w.fairTail||0);
+    const B=.55*dE+.8*dW+.95*dF+.7*dM+.65*dS+.2*dPk+.5*dAw+.85*dQk-.12*dWr;
+    const tail=ftail?Math.max(0,Math.abs(B)-.6):0;
+    pen+=(ft*B*B+(tail?ftail*tail*tail*tail:0))/m.NB;}
   return pen;}
 // Kvällarnas andel och övriga snitt i varje avdelning som schemat ser ut nu, så att rättvisan bara jämnar ut mellan personer.
 function retarget(){const m=M,U=m.U.length,N=m.N,sh=m.sh,ev=new Float64Array(U),n=new Float64Array(U);
@@ -1206,7 +1209,7 @@ function other(p,c,out){
   return pen;
 }
 // Full vikt för arbetstidslagen inför slutfasen. Poängen räknas om eftersom vikten ändras.
-function strictLaw(){const m=M;m.w.rest=m.w.weekRest=m.w.lawFull;m.it=1;retarget();computeAll();}
+function strictLaw(){const m=M;m.w.rest=m.w.weekRest=m.w.lawFull;m.fairRamp=1;m.it=1;retarget();computeAll();}
 function computeAll(){const m=M;m.total=0;for(let p=0;p<m.P;p++){m.pen[p]=pScore(p);m.total+=m.pen[p];}
   for(let k=0;k<m.N*m.nG;k++){m.covP[k]=covPen(k);m.total+=m.covP[k];}}
 
@@ -1254,7 +1257,7 @@ function hoursDev(p){const m=M;let t=0;for(let d=0;d<m.N;d++){const v=m.row[p][d
 function trySwap(T){
   const m=M,N=m.N,P=m.P;if(!P)return;
   // med jämna mellanrum flyttas målen till avdelningens faktiska snitt, så att rättvisan bara jämnar ut mellan personer
-  if(++m.it===1000||m.it%50000===0){retarget();computeAll();}
+  if(++m.it===1000||m.it%50000===0){m.fairRamp=T<15?Math.min(1,(15-T)/12):0;retarget();computeAll();}
   const p=(RNG()*P)|0,d=(RNG()*N)|0,i=p*N+d;if(!m.canW[i])return;
   const v=m.row[p][d],g=m.grp[i],r=RNG();txBegin();
   if(v<0){   // ledig dag: lägg ett pass, flytta hit ett eget pass eller byt dag/block med en kollega som arbetar här
@@ -1352,38 +1355,110 @@ function finish(){
   repairRest();
   balanceFairness();
 }
-/* Sista rättvisepolering: testar att byta hela veckor mellan kollegor i samma grupp, helglag och tjänstgöringsgrad.
-   Ett helt veckobyte behåller exakt bemanning och exakt samma passlängder varje dag, så här kan även OB-timmar
-   och sammanlagd belastning jämnas ut utan att skapa luckor eller pass mitt på dagen. */
+/* Sista kompensationspolering: provar täckningsbevarande passbyten (samma dag, 2–4-dagarsblock, hela veckor och 2-dagarsbyten)
+   mellan kollegor med samma tjänstgöringsgrad. Flyttar tunga pass från personer som ligger plus till kollegor som ligger minus,
+   utan att ändra bemanning, arbetstimmar eller bredda spannet på något nyckelmått. */
 function balanceFairness(){
-  const m=M,N=m.N,WK=m.WK;if(m.P<2||m.base)return;
-  retarget();computeAll();
-  const lateDev=p=>{let l=0;for(let d=0;d<N;d++){const v=m.row[p][d];if(v>=0)l+=m.sh.late[v];}return m.shareE[p]?l/60-m.lateT[p]:0;};
-  const buckets=new Map();
-  for(let p=0;p<m.P;p++){const k=`${m.home[p]}/${m.staff[p].pct}/${wgIndex(m.staff[p])}`;(buckets.get(k)||buckets.set(k,[]).get(k)).push(p);}
-  for(let round=0;round<2;round++){
+  const m=M,N=m.N,WK=m.WK,P=m.P;if(P<2||m.base)return;
+  const deadline=Date.now()+350;
+  const wkH=s=>s.wkRestN?s.wkRestSum/s.wkRestN/60:0;
+  const avgOf=(ls,fn)=>ls.length?ls.reduce((u,x)=>u+fn(x),0)/ls.length:0;
+  const rngOf=(ls,fn)=>{const vs=ls.map(fn);return [Math.min(...vs),Math.max(...vs)];};
+  const evalP=(p,t)=>{
+    const out=[];pScore(p,out);const s=out.stats,canEve=m.shareE[p]>0;
+    const wh=s.wkRestN?s.wkRestSum/s.wkRestN/60:t.aWk,bp=s.free?s.freeInBlocks/s.free*100:100;
+    const restDev=.65*(s.singles-t.aSg)+.85*(s.quick-t.aQk)-.12*(wh-t.aWk)-.04*(bp-t.aBp);
+    const loadDev=.55*(s.n-t.aN)+.65*(s.maxRun-t.aRun)+.2*(s.maxWeek/60-t.aPk)+(canEve?.3*(s.eveRun-t.aEr):0);
+    const unsocDev=(canEve?.5*(s.ev-t.aEv)+.8*(s.weEve-t.aWe)+.95*(s.friEve-t.aFr)+.15*(s.late/60-t.aLt):0)+.7*(s.monDay-t.aMo)+.5*(s.away-t.aAw);
+    const b=restDev+loadDev+unsocDev,tail=Math.max(0,Math.abs(b)-.6),ld=canEve?s.late/60-t.aLt:0;
+    return {b,e:b*b+3*tail*tail*tail+.08*ld*ld,s,hard:out.some(i=>i.sev==='hard'),hrsOk:s.blocks4.every(x=>Math.abs(x-m.blockT[p])<15)};
+  };
+  const inLim=(x,L,canEve)=>{const s=x.s;
+    if(s.monDay<L.mon[0]||s.monDay>L.mon[1]||s.singles<L.sng[0]||s.singles>L.sng[1]||s.quick<L.qk[0]||s.quick>L.qk[1]||s.away<L.aw[0]||s.away>L.aw[1]||s.maxRun>L.run[1]||s.maxOff<L.lo[0]||s.maxOff>L.lo[1])return false;
+    if(canEve&&(s.ev<L.ev[0]||s.ev>L.ev[1]||s.weEve<L.weE[0]||s.weEve>L.weE[1]||s.friEve<L.fri[0]||s.friEve>L.fri[1]))return false;
+    return true;};
+  for(let round=0;round<6&&Date.now()<deadline;round++){
+    retarget();computeAll();
+    const ps=new Array(P),actIdx=[];
+    for(let p=0;p<P;p++){const out=[];pScore(p,out);const s=out.stats;
+      ps[p]=Object.assign({p,unit:m.unit[p],pct:m.staff[p].pct,canEve:m.shareE[p]>0,blockPct:s.free?s.freeInBlocks/s.free:1},s);
+      if(s.n)actIdx.push(p);}
+    if(actIdx.length<2)break;
+    const mixedPct=new Set(actIdx.map(p=>ps[p].pct)).size>1;
+    const tgt=new Array(P),lim=new Array(P),cur=new Array(P);
+    for(const p of actIdx){
+      const s=ps[p],sameUP=actIdx.filter(q=>ps[q].unit===s.unit&&ps[q].pct===s.pct);
+      const sameP=actIdx.filter(q=>ps[q].pct===s.pct);
+      const pIdxs=(m.U.length>1||mixedPct)&&sameUP.length>=2?sameUP:mixedPct&&sameP.length>=2?sameP:actIdx;
+      const ls=pIdxs.map(q=>ps[q]),pe=ls.filter(y=>y.canEve),ep=pe.length?pe:ls;
+      tgt[p]={aN:avgOf(ls,y=>y.n),aRun:avgOf(ls,y=>y.maxRun),aPk:avgOf(ls,y=>y.maxWeek/60),aEr:avgOf(ep,y=>y.eveRun),
+        aSg:avgOf(ls,y=>y.singles),aQk:avgOf(ls,y=>y.quick),aWk:avgOf(ls,wkH),aBp:avgOf(ls,y=>y.blockPct*100),
+        aEv:avgOf(ep,y=>y.ev),aWe:avgOf(ep,y=>y.weEve),aFr:avgOf(ep,y=>y.friEve),aMo:avgOf(ls,y=>y.monDay),
+        aLt:avgOf(ep,y=>y.late/60),aAw:avgOf(ls,y=>y.away)};
+      lim[p]={ev:rngOf(ep,y=>y.ev),weE:rngOf(ep,y=>y.weEve),fri:rngOf(ep,y=>y.friEve),mon:rngOf(ls,y=>y.monDay),
+        sng:rngOf(ls,y=>y.singles),qk:rngOf(ls,y=>y.quick),aw:rngOf(ls,y=>y.away),run:rngOf(ls,y=>y.maxRun),lo:rngOf(ls,y=>y.maxOff)};
+      cur[p]=evalP(p,tgt[p]);}
     let any=false;
-    buckets.forEach(list=>{if(list.length<2)return;
-      for(let a=0;a<list.length;a++)for(let b=a+1;b<list.length;b++){
-        const p=list[a],q=list[b];
-        for(let w=0;w<WK;w++){const d0=w*7;let ok=true,diff=false;
-          for(let j=0;j<7;j++){const d=d0+j,vp=m.row[p][d],vq=m.row[q][d];
-            if(!m.canW[p*N+d]||!m.canW[q*N+d]){ok=false;break;}
-            if(vp!==vq)diff=true;
+    const tryDays=(p,q,days)=>{
+      txBegin();for(const d of days){const vp=m.row[p][d],gp=m.grp[p*N+d],vq=m.row[q][d],gq=m.grp[q*N+d];txSet(p,d,vq,gq);txSet(q,d,vp,gp);}
+      const dl=txDelta(),np=evalP(p,tgt[p]),nq=evalP(q,tgt[q]);txRollback();
+      if(np.hard||nq.hard||!np.hrsOk||!nq.hrsOk||np.s.longOff<m.NB||nq.s.longOff<m.NB||np.s.eveRun>4||nq.s.eveRun>4)return false;
+      if(np.s.quick+nq.s.quick>cur[p].s.quick+cur[q].s.quick||np.s.friOff+nq.s.friOff>cur[p].s.friOff+cur[q].s.friOff||np.s.singles+nq.s.singles>cur[p].s.singles+cur[q].s.singles||np.s.away+nq.s.away>cur[p].s.away+cur[q].s.away)return false;
+      if(!inLim(np,lim[p],m.shareE[p]>0)||!inLim(nq,lim[q],m.shareE[q]>0))return false;
+      const dE=(np.e+nq.e)-(cur[p].e+cur[q].e);
+      if(dE<-.05&&dl<500&&(dl-260*(-dE))<60){
+        txBegin();for(const d of days){const vp=m.row[p][d],gp=m.grp[p*N+d],vq=m.row[q][d],gq=m.grp[q*N+d];txSet(p,d,vq,gq);txSet(q,d,vp,gp);}
+        txApply();cur[p]=np;cur[q]=nq;any=true;return true;}
+      return false;};
+    const byUP=new Map();
+    for(const p of actIdx){const k=`${m.unit[p]}/${m.staff[p].pct}`;(byUP.get(k)||byUP.set(k,[]).get(k)).push(p);}
+    byUP.forEach(list=>{if(list.length<2||Date.now()>=deadline)return;
+      const ord=[...list].sort((a,b)=>Math.abs(cur[b].b)-Math.abs(cur[a].b));
+      for(let ai=0;ai<ord.length&&Date.now()<deadline;ai++)for(let bi=ai+1;bi<ord.length;bi++){
+        const p=ord[ai],q=ord[bi];if(Math.abs(cur[p].b-cur[q].b)<.28)continue;
+        const sameG=m.home[p]===m.home[q];
+        // 1) Samma dag, lika långa pass
+        for(let d=0;d<N;d++){
+          const vp=m.row[p][d],vq=m.row[q][d];if(vp<0||vq<0||vp===vq||m.sh.net[vp]!==m.sh.net[vq])continue;
+          if(!m.canW[p*N+d]||!m.canW[q*N+d])continue;
+          const gp=m.grp[p*N+d],gq=m.grp[q*N+d];
+          if(!sameG&&m.home[p]!==gq&&m.home[q]!==gp)continue;
+          if(!m.allowV[p*m.nV+vq]||!m.allowG[p*m.nG+gq]||!m.allowV[q*m.nV+vp]||!m.allowG[q*m.nG+gp])continue;
+          tryDays(p,q,[d]);}
+        if(!sameG)continue;
+        // 2) Sammanhängande block om 2–4 dagar (bryter igenom kväll–kväll–kväll mot dag–dag–dag utan vilobrott)
+        for(let len=2;len<=4;len++)for(let d0=0;d0+len<=N;d0++){
+          if(m.NB>1&&((d0/28)|0)!==(((d0+len-1)/28)|0))continue;
+          let ok=true,diff=false,npN=0,nqN=0;
+          for(let j=0;j<len;j++){const d=d0+j,vp=m.row[p][d],vq=m.row[q][d];
+            if(!m.canW[p*N+d]||!m.canW[q*N+d]){ok=false;break;}if(vp!==vq)diff=true;
             if(vq>=0&&(!m.allowV[p*m.nV+vq]||!m.allowG[p*m.nG+m.grp[q*N+d]])){ok=false;break;}
-            if(vp>=0&&(!m.allowV[q*m.nV+vp]||!m.allowG[q*m.nG+m.grp[p*N+d]])){ok=false;break;}}
-          if(!ok||!diff)continue;
-          const oldL=lateDev(p)**2+lateDev(q)**2;
-          txBegin();
-          for(let j=0;j<7;j++){const d=d0+j,vp=m.row[p][d],gp=m.grp[p*N+d],vq=m.row[q][d],gq=m.grp[q*N+d];
-            txSet(p,d,vq,gq);txSet(q,d,vp,gp);}
-          const dl=txDelta();const newL=lateDev(p)**2+lateDev(q)**2;txRollback();
-          if(dl+15*(newL-oldL)<-1&&dl<100){
-            txBegin();
-            for(let j=0;j<7;j++){const d=d0+j,vp=m.row[p][d],gp=m.grp[p*N+d],vq=m.row[q][d],gq=m.grp[q*N+d];
-              txSet(p,d,vq,gq);txSet(q,d,vp,gp);}
-            txApply();any=true;}}}});
+            if(vp>=0&&(!m.allowV[q*m.nV+vp]||!m.allowG[q*m.nG+m.grp[p*N+d]])){ok=false;break;}
+            if(vp>=0)npN+=m.sh.net[vp];if(vq>=0)nqN+=m.sh.net[vq];}
+          if(!ok||!diff||npN!==nqN)continue;
+          const ds=[];for(let j=0;j<len;j++)ds.push(d0+j);tryDays(p,q,ds);}
+        // 3) Hel vecka (samma helglag)
+        if(wgIndex(m.staff[p])===wgIndex(m.staff[q])){
+          for(let w=0;w<WK;w++){const d0=w*7;let ok=true,diff=false;
+            for(let j=0;j<7;j++){const d=d0+j,vp=m.row[p][d],vq=m.row[q][d];
+              if(!m.canW[p*N+d]||!m.canW[q*N+d]){ok=false;break;}if(vp!==vq)diff=true;
+              if(vq>=0&&(!m.allowV[p*m.nV+vq]||!m.allowG[p*m.nG+m.grp[q*N+d]])){ok=false;break;}
+              if(vp>=0&&(!m.allowV[q*m.nV+vp]||!m.allowG[q*m.nG+m.grp[p*N+d]])){ok=false;break;}}
+            if(ok&&diff)tryDays(p,q,[d0,d0+1,d0+2,d0+3,d0+4,d0+5,d0+6]);}}
+        // 4) Två skilda dagar med lika summa arbetstid (flyttar strödagar, korta vilor och toppveckor)
+        if(N<=28||Math.abs(cur[p].b-cur[q].b)>=.7){
+          const cand=[];for(let d=0;d<N;d++){if(!m.canW[p*N+d]||!m.canW[q*N+d])continue;const vp=m.row[p][d],vq=m.row[q][d];if(vp===vq)continue;
+            if(vq>=0&&(!m.allowV[p*m.nV+vq]||!m.allowG[p*m.nG+m.grp[q*N+d]]))continue;
+            if(vp>=0&&(!m.allowV[q*m.nV+vp]||!m.allowG[q*m.nG+m.grp[p*N+d]]))continue;cand.push(d);}
+          let done2=false;
+          for(let i=0;i<cand.length&&!done2;i++)for(let j=i+1;j<cand.length&&!done2;j++){
+            const d1=cand[i],d2=cand[j];if(d2===d1+1)continue;
+            const vp1=m.row[p][d1],vq1=m.row[q][d1],vp2=m.row[p][d2],vq2=m.row[q][d2];
+            if((vp1>=0?m.sh.net[vp1]:0)+(vp2>=0?m.sh.net[vp2]:0)!==(vq1>=0?m.sh.net[vq1]:0)+(vq2>=0?m.sh.net[vq2]:0))continue;
+            if(m.NB>1&&((d1/28)|0)!==((d2/28)|0)&&(vp1>=0?m.sh.net[vp1]:0)!==(vq1>=0?m.sh.net[vq1]:0))continue;
+            if(tryDays(p,q,[d1,d2]))done2=true;}}}});
     if(!any)break;}
+  retarget();computeAll();
 }
 function polish(p){const m=M,N=m.N;let improved=false;
   for(let d=0;d<N;d++){const i=p*N+d,v=m.row[p][d];if(v<0||!m.canW[i])continue;const g=m.grp[i];
