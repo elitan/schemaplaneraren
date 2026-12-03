@@ -42,24 +42,48 @@ function runPhase1DP(ctx){
       cDayM[d]=(useMid&&canM[pi])?(dayCost(d,hg,ce,cl,cm+1)-baseC+m.w.midToken):INF;
     }
 
+    let carryMode=-1;
     for(let b=0;b<NB;b++){
-      const segLen=Math.min(28,N-b*28),cutBase=b*28+(startDay[pi]%segLen);
+      const segLen=Math.min(28,N-b*28);
+      // För 4 veckor (NB===1) skär vi cykliskt direkt efter långledigheten; för 8 veckor (NB>1)
+      // går vi kronologiskt 0..27 -> 28..55 så att gränserna 27->28 och 55->0 kedjas exakt.
+      const useChrono=NB>1;
+      const cutBase=useChrono?(b*28):(b*28+(startDay[pi]%segLen));
       const targetLo=loDays[pi][b],targetHi=Math.min(MAX_WD,Math.max(targetLo,Math.min(hiDays[pi][b],targetLo+1)));
       const hasLo=m.loD[p].some(d=>d>=b*28&&d<b*28+segLen);
-      const initOff=hasLo?Math.min(4,loLen):1;
-      const initMode=(initOff-1)*2;
-      const initWrok=(hasLo&&cutBase%7>=2)?1:0;
+      let initMode=0,initWrok=0;
+      if(!useChrono){
+        const initOff=hasLo?Math.min(4,loLen):1;
+        initMode=(initOff-1)*2;
+        initWrok=(hasLo&&cutBase%7>=2)?1:0;
+      }else if(b>0&&carryMode>=0){
+        initMode=carryMode;
+        initWrok=0; // dag 28 är alltid måndag
+      }else{
+        // Dag 0 (måndag) efter dag N-1 (söndag i sista veckan)
+        initMode=wkWork[p*WK+(WK-1)]?earlyBase:2;
+        initWrok=0;
+      }
 
       dpCur.fill(INF);
       dpCur[initWrok*nModes+initMode]=0;
 
+      // Vid NB>1 och sista blocket känner vi redan block 0:s inledande skift på dag 0
+      let leadRun0=0,day0Kind=0;
+      if(useChrono&&b===NB-1){
+        day0Kind=kind[pi][0];
+        while(leadRun0<Math.min(MR,segLen)&&kind[pi][leadRun0]>0)leadRun0++;
+      }
+
       for(let t=0;t<segLen;t++){
-        const d=b*28+((cutBase-b*28+t)%segLen),dn=(d+1)%N,dow=d%7,wk=(d/7)|0;
+        const d=useChrono?(b*28+t):(b*28+((cutBase-b*28+t)%segLen));
+        const dn=(d+1)%N,dow=d%7,wk=(d/7)|0;
         const lk=lock[p*N+d],lkNext=lock[p*N+dn];
         const nextLockedEarly=(lkNext>=0&&!sh.eve[lkNext]&&sh.mid[lkNext]<=EDGE_TOL);
         const allowed=lk===-1?[0]:lk>=0?[tokenOfShift(m,lk)]:!canW[p*N+d]?[0]:ctx.pTokens[pi];
         const mustWorkWe=(dow>=5&&wkWork[p*WK+wk]&&lk===-2&&canW[p*N+d]);
-        const isMon=dow===0,isSun=dow===6,bp=backPrev[t],ba=backAct[t];
+        const isMon=dow===0,isSun=dow===6,isWrapEnd=(useChrono&&b===NB-1&&t===segLen-1);
+        const bp=backPrev[t],ba=backAct[t];
         dpNxt.fill(INF);
 
         for(let wd=0;wd<=targetHi;wd++){
@@ -79,6 +103,7 @@ function runPhase1DP(ctx){
                 // Förbjud KVÄLL -> TIDIG/DAG om inte låst (undviker både 11h lagbrott och <14h kort vila)
                 if(!isOff&&!isEarly&&act===1&&lk===-2&&ctx.leBreaksLaw[pi])continue;
                 if(act===2&&lk===-2&&nextLockedEarly&&ctx.leBreaksLaw[pi])continue;
+                if(isWrapEnd&&act===2&&lk===-2&&day0Kind===1&&ctx.leBreaksLaw[pi])continue;
 
                 let sc=curCost,nMode=0,nWrok=isMon?0:wrok;
                 if(act===0){
@@ -90,6 +115,7 @@ function runPhase1DP(ctx){
                 }else{
                   sc+=(act===1?cDayE[d]:act===2?cDayL[d]:cDayM[d]);
                   if(!isOff&&!isEarly&&act===1)sc+=800; // kort vila om inte lagbrott
+                  if(isWrapEnd&&act===2&&day0Kind===1)sc+=800;
                   if(isOff){
                     if(offLen===1){sc+=m.w.singleOff;if(dow>=2&&!(bol===1&&act===1))nWrok=1;}
                     if(dow===1&&offLen>=1&&act===2&&d1-maxSh>=720)nWrok=1;
@@ -98,6 +124,11 @@ function runPhase1DP(ctx){
                   const nWr=Math.min(MR+1,wr+1);
                   if(wr+1===maxRow)sc+=m.w.run;
                   else if(wr+1>maxRow)sc+=m.w.run*4;
+                  if(isWrapEnd&&leadRun0>0){
+                    const seamRun=wr+1+leadRun0;
+                    if(seamRun>=maxRow)sc+=m.w.run;
+                    if(seamRun>maxRow)sc+=(seamRun-maxRow)*m.w.run*3.5;
+                  }
                   if(act===2){
                     const nEr=Math.min(5,er+1);
                     if(er+1===EVE_ROW+1)sc+=m.w.eveRun;
@@ -127,9 +158,10 @@ function runPhase1DP(ctx){
       }
       if(bestSt<0){for(let st=0;st<STATES;st++)if(dpCur[st]<bestVal){bestVal=dpCur[st];bestSt=st;}}
       if(bestSt<0)continue;
+      carryMode=bestSt%nModes;
       let st=bestSt;
       for(let t=segLen-1;t>=0;t--){
-        const d=b*28+((cutBase-b*28+t)%segLen),act=backAct[t][st];
+        const d=useChrono?(b*28+t):(b*28+((cutBase-b*28+t)%segLen)),act=backAct[t][st];
         st=backPrev[t][st];
         if(lock[p*N+d]===-2)setCell(pi,d,act,act>0?hg:-1);
       }

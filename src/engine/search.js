@@ -219,7 +219,7 @@ function runPhase2Search(ctx,iters,seed,opts){
       const dS=singles-singT[pi],dA=away-awayT[pi],dR=maxRun-runT[pi];
       pen+=w.fair*(.52*sq(dE)+1.05*sq(dW)+1.30*sq(dF)+1.05*sq(dM));
       // Samma kärnvikter i B som evalBurden() i fairness.js!
-      const B=.55*dE+.80*dW+.95*dF+.70*dM+.65*dS+.50*dA+.65*dR+.85*qk;
+      const B=.50*dE+.80*dW+.95*dF+.70*dM+.65*dS+.50*dA+.65*dR+.85*qk;
       const ft=45+ctx.fairRamp*125,tail=Math.max(0,Math.abs(B)-.55);
       pen+=(ft*B*B+ctx.fairRamp*75*tail*tail*tail*tail)/NB;
     }
@@ -371,17 +371,18 @@ function runPhase2Search(ctx,iters,seed,opts){
   if(bestK)for(let pi=0;pi<nP;pi++){kind[pi].set(bestK[pi]);grp[pi].set(bestG[pi]);}
   ctx.lawW=w.law;ctx.fairRamp=1;retarget();recomputeAll();
 
-  // Snabb deterministisk täckningsbevarande 2-personsbytespolering på skelettet
+  // Snabb deterministisk täckningsbevarande 2-personsbytespolering på skelettet (fast budget utan Date.now)
   if(!baseK&&nP>=2){
-    const deadline=Date.now()+120;
-    for(let round=0;round<3&&Date.now()<deadline;round++){
+    let evals=0,maxEvals=60000;
+    for(let round=0;round<3&&evals<maxEvals;round++){
       let any=false;retarget();recomputeAll();
       const ord=Array.from({length:nP},(_,i)=>i).sort((a,b)=>pPen[b]-pPen[a]);
-      for(let ai=0;ai<nP&&Date.now()<deadline;ai++){
-        for(let bi=ai+1;bi<nP;bi++){
+      for(let ai=0;ai<nP&&evals<maxEvals;ai++){
+        for(let bi=ai+1;bi<nP&&evals<maxEvals;bi++){
           const a=ord[ai],b=ord[bi],pa=uPersons[a],pb=uPersons[b];
           if(m.staff[pa].pct!==m.staff[pb].pct)continue;
           const tryDs=ds=>{
+            if(++evals>maxEvals)return false;
             let diff=false,wa=0,wb=0;
             for(const d of ds){
               if(!canW[pa*N+d]||!canW[pb*N+d])return false;

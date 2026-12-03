@@ -77,7 +77,7 @@ function solveUnit(S,ui,opts){
     });
   });
 
-  assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp);
+  assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp,isAdjust);
   if(!isAdjust)polishFairnessUnit(m,uPersons);
 
   const q=unitQualityScore(m,uPersons,uGroups);

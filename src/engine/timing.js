@@ -4,9 +4,10 @@
    0 minuters timavvikelse (även vid blandade deltider som 65 % och 85 % med 15-min-paritet),
    samtidigt som bemanningskurvan täcks och vilan alltid hålls laglig. */
 
-function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
+function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp,preservePrev){
   const {N,WK,NB,K,nG,sh,nV,need,lock,lockG,canW,home,blockT,days,pEdge,pAll}=m;
   const setCell=(p,d,v,g)=>setRaw(p,d,v,g);
+  const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){const t=a%b;a=b;b=t;}return a;};
 
   // Kontrollera 11 h dygnsvila och 36 h kalenderveckovila vid byte till pass nv på dag d
   const restOk=(p,d,nv)=>{
@@ -41,6 +42,7 @@ function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
   };
 
   // Steg 1: Nollställ olåsta pass i avdelningen och lägg ut längsta kantpass per arbetsdag
+  // Vid adjust (preservePrev) behålls befintliga giltiga passtider när skelett-token och grupp är oförändrade.
   for(const p of uPersons){
     for(let d=0;d<N;d++){
       const i=p*N+d,lk=lock[i];
@@ -48,6 +50,8 @@ function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
       const kd=skelKind[i];
       if(kd<=0){setCell(p,d,-1,-1);continue;}
       const g=skelGrp[i]>=0?skelGrp[i]:home[p];
+      const curV=m.row[p][d];
+      if(preservePrev&&curV>=0&&m.grp[i]===g&&tokenOfShift(m,curV)===kd&&m.allowV[p*nV+curV]&&m.allowG[p*nG+g])continue;
       const list=pEdge[p][kd].length?pEdge[p][kd]:(pAll[p][kd].length?pAll[p][kd]:m.av[p]);
       if(!list.length){setCell(p,d,-1,-1);continue;}
       setCell(p,d,list[0],g);
@@ -89,98 +93,110 @@ function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
     }
   }
 
-  // Steg 3: Exakt 15-minuters subset-sum-DP per person & fyraveckorsperiod!
-  // Garanti: om någon tillåten kombination av passlängder ger exakt blockT[p] hittas den med lägsta täckningskostnad.
+  // Steg 3: Exakt subset-sum-DP per person & fyraveckorsperiod med dynamisk minut-GCD (15 min som standard,
+  // men skalar exakt till t.ex. 5 min eller 1 min om verksamheten anger udda tider som 06:50–21:35).
   const INF=1e15;
-  for(const p of uPersons){
-    for(let b=0;b<NB;b++){
-      const b0=b*28,b1=Math.min(N,b0+28),wDays=[];
-      let lkNet=0;
-      for(let d=b0;d<b1;d++){
-        const v=m.row[p][d];if(v<0)continue;
-        if(!canW[p*N+d])lkNet+=sh.net[v];
-        else wDays.push(d);
-      }
-      if(!wDays.length)continue;
-      const remMin=blockT[p]-lkNet,goalTick=Math.round(remMin/15);
-      // Bygg kandidatlista per arbetsdag (kantpass först; fyll på med alla tillåtna om kanten inte räcker till goalTick)
-      const buildCands=useAll=>{
-        const cands=[];let minT=0,maxT=0;
-        for(const d of wDays){
-          const i=p*N+d,v=m.row[p][d],g=m.grp[i],kd=skelKind[i]>0?skelKind[i]:(sh.eve[v]?2:1);
-          const src=useAll?(pAll[p][kd].length?pAll[p][kd]:m.av[p]):(pEdge[p][kd].length?pEdge[p][kd]:m.av[p]);
-          // Ta med bästa variant per unik nettolängd (minst täckningskostnad + ingen kort vila)
-          const byTick=new Map();
-          const c0=covCost(d,g);
-          setCell(p,d,-1,-1);
-          for(const nv of src){
-            if(!restOk(p,d,nv))continue;
-            const tk=Math.round(sh.net[nv]/15);
-            setCell(p,d,nv,g);
-            let sc=covCost(d,g)-c0+(sh.mid[nv]>EDGE_TOL?sh.mid[nv]*500:sh.mid[nv]*2);
-            const pv=m.row[p][(d+N-1)%N],nx=m.row[p][(d+1)%N];
-            if(pv>=0&&1440+sh.st[nv]-sh.en[pv]<QUICK_REST*60)sc+=40000;
-            if(nx>=0&&1440+sh.st[nx]-sh.en[nv]<QUICK_REST*60)sc+=40000;
-            setCell(p,d,-1,-1);
-            const prev=byTick.get(tk);
-            if(!prev||sc<prev.sc)byTick.set(tk,{v:nv,tk,sc});
-          }
-          setCell(p,d,v,g);
-          if(!byTick.size)byTick.set(Math.round(sh.net[v]/15),{v,tk:Math.round(sh.net[v]/15),sc:0});
-          const arr=[...byTick.values()];
-          let lo=1e9,hi=-1e9;for(const x of arr){if(x.tk<lo)lo=x.tk;if(x.tk>hi)hi=x.tk;}
-          minT+=lo;maxT+=hi;cands.push(arr);
-        }
-        return {cands,minT,maxT};
-      };
-      const solveBlockDP=useAll=>{
-        const {cands,minT,maxT}=buildCands(useAll);
-        const span=maxT-minT+1,mLen=wDays.length;
-        let dp=new Float64Array(span).fill(INF),nxt=new Float64Array(span);
-        const backPrev=Array.from({length:mLen},()=>new Int32Array(span).fill(-1));
-        const backV=Array.from({length:mLen},()=>new Int16Array(span).fill(-1));
-        dp[0]=0;
-        let curMin=0,curMax=0;
-        for(let idx=0;idx<mLen;idx++){
-          const arr=cands[idx],bp=backPrev[idx],bv=backV[idx];
-          nxt.fill(INF);
-          let nMin=1e9,nMax=-1e9,dLo=1e9;
-          for(const x of arr)if(x.tk<dLo)dLo=x.tk;
-          for(let s=curMin;s<=curMax;s++){
-            const base=dp[s];if(base>=INF*.5)continue;
-            for(let j=0;j<arr.length;j++){
-              const x=arr[j],ns=s+(x.tk-dLo),val=base+x.sc;
-              if(val<nxt[ns]){nxt[ns]=val;bp[ns]=s;bv[ns]=x.v;if(ns<nMin)nMin=ns;if(ns>nMax)nMax=ns;}
-            }
-          }
-          const tmp=dp;dp=nxt;nxt=tmp;curMin=nMin;curMax=nMax;
-        }
-        let bestS=-1,bestDist=1e9,bestVal=INF;
-        const targetS=goalTick-minT;
-        for(let s=0;s<span;s++){
-          if(dp[s]>=INF*.5)continue;
-          const dist=Math.abs(s-targetS);
-          if(dist<bestDist||(dist===bestDist&&dp[s]<bestVal)){bestDist=dist;bestVal=dp[s];bestS=s;}
-        }
-        return {bestS,bestDist,backPrev,backV,mLen};
-      };
-      let sol=solveBlockDP(false);
-      if(sol.bestDist>0){
-        const alt=solveBlockDP(true);
-        if(alt.bestS>=0&&alt.bestDist<sol.bestDist)sol=alt;
-      }
-      if(sol.bestS>=0){
-        let s=sol.bestS;
-        for(let idx=sol.mLen-1;idx>=0;idx--){
-          const d=wDays[idx],v=sol.backV[idx][s];
-          s=sol.backPrev[idx][s];
-          if(v>=0&&restOk(p,d,v))setCell(p,d,v,m.grp[p*N+d]);
+  const runBlockDP=(p,b,keepBonus)=>{
+    const b0=b*28,b1=Math.min(N,b0+28),wDays=[];
+    let lkNet=0,curNet=0,hasDayGap=false;
+    for(let d=b0;d<b1;d++){
+      const v=m.row[p][d];if(v<0)continue;
+      curNet+=sh.net[v];
+      if(!canW[p*N+d])lkNet+=sh.net[v];
+      else{
+        wDays.push(d);
+        if(keepBonus&&!hasDayGap){
+          const bg=(d*nG+m.grp[p*N+d])*K;
+          for(let k=0;k<K;k++)if(m.cnt[bg+k]<need[bg+k]){hasDayGap=true;break;}
         }
       }
     }
-  }
+    if(!wDays.length)return;
+    if(keepBonus&&curNet===blockT[p]&&!hasDayGap){
+      const o=[];evalPerson(p,o);
+      if(!o.some(x=>x.sev==='hard'&&x.text.startsWith('För kort')))return;
+    }
+    const remMin=blockT[p]-lkNet;
+    let tick=remMin>0?gcd(15,remMin):15;
+    for(const v of m.av[p])tick=gcd(tick,sh.net[v]);
+    if(tick<1)tick=1;
+    const goalTick=Math.round(remMin/tick);
+    const buildCands=useAll=>{
+      const cands=[];let minT=0,maxT=0;
+      for(const d of wDays){
+        const i=p*N+d,v=m.row[p][d],g=m.grp[i],kd=skelKind[i]>0?skelKind[i]:(sh.eve[v]?2:1);
+        const src=useAll?(pAll[p][kd].length?pAll[p][kd]:m.av[p]):(pEdge[p][kd].length?pEdge[p][kd]:m.av[p]);
+        const byTick=new Map();
+        const c0=covCost(d,g);
+        setCell(p,d,-1,-1);
+        for(const nv of src){
+          if(!restOk(p,d,nv))continue;
+          const tk=Math.round(sh.net[nv]/tick);
+          setCell(p,d,nv,g);
+          let sc=covCost(d,g)-c0+(sh.mid[nv]>EDGE_TOL?sh.mid[nv]*500:sh.mid[nv]*2)+(keepBonus&&nv===v?-80:0);
+          const pv=m.row[p][(d+N-1)%N],nx=m.row[p][(d+1)%N];
+          if(pv>=0&&1440+sh.st[nv]-sh.en[pv]<QUICK_REST*60)sc+=40000;
+          if(nx>=0&&1440+sh.st[nx]-sh.en[nv]<QUICK_REST*60)sc+=40000;
+          setCell(p,d,-1,-1);
+          const prev=byTick.get(tk);
+          if(!prev||sc<prev.sc)byTick.set(tk,{v:nv,tk,sc});
+        }
+        setCell(p,d,v,g);
+        if(!byTick.size)byTick.set(Math.round(sh.net[v]/tick),{v,tk:Math.round(sh.net[v]/tick),sc:0});
+        const arr=[...byTick.values()];
+        let lo=1e9,hi=-1e9;for(const x of arr){if(x.tk<lo)lo=x.tk;if(x.tk>hi)hi=x.tk;}
+        minT+=lo;maxT+=hi;cands.push(arr);
+      }
+      return {cands,minT,maxT};
+    };
+    const solveBlockDP=useAll=>{
+      const {cands,minT,maxT}=buildCands(useAll);
+      const span=maxT-minT+1,mLen=wDays.length;
+      let dp=new Float64Array(span).fill(INF),nxt=new Float64Array(span);
+      const backPrev=Array.from({length:mLen},()=>new Int32Array(span).fill(-1));
+      const backV=Array.from({length:mLen},()=>new Int16Array(span).fill(-1));
+      dp[0]=0;
+      let curMin=0,curMax=0;
+      for(let idx=0;idx<mLen;idx++){
+        const arr=cands[idx],bp=backPrev[idx],bv=backV[idx];
+        nxt.fill(INF);
+        let nMin=1e9,nMax=-1e9,dLo=1e9;
+        for(const x of arr)if(x.tk<dLo)dLo=x.tk;
+        for(let s=curMin;s<=curMax;s++){
+          const base=dp[s];if(base>=INF*.5)continue;
+          for(let j=0;j<arr.length;j++){
+            const x=arr[j],ns=s+(x.tk-dLo),val=base+x.sc;
+            if(val<nxt[ns]){nxt[ns]=val;bp[ns]=s;bv[ns]=x.v;if(ns<nMin)nMin=ns;if(ns>nMax)nMax=ns;}
+          }
+        }
+        const tmp=dp;dp=nxt;nxt=tmp;curMin=nMin;curMax=nMax;
+      }
+      let bestS=-1,bestDist=1e9,bestVal=INF;
+      const targetS=goalTick-minT;
+      for(let s=0;s<span;s++){
+        if(dp[s]>=INF*.5)continue;
+        const dist=Math.abs(s-targetS);
+        if(dist<bestDist||(dist===bestDist&&dp[s]<bestVal)){bestDist=dist;bestVal=dp[s];bestS=s;}
+      }
+      return {bestS,bestDist,backPrev,backV,mLen};
+    };
+    let sol=solveBlockDP(false);
+    if(sol.bestDist>0){
+      const alt=solveBlockDP(true);
+      if(alt.bestS>=0&&alt.bestDist<sol.bestDist)sol=alt;
+    }
+    if(sol.bestS>=0){
+      let s=sol.bestS;
+      for(let idx=sol.mLen-1;idx>=0;idx--){
+        const d=wDays[idx],v=sol.backV[idx][s];
+        s=sol.backPrev[idx][s];
+        if(v>=0&&restOk(p,d,v))setCell(p,d,v,m.grp[p*N+d]);
+      }
+    }
+  };
+  for(const p of uPersons)for(let b=0;b<NB;b++)runBlockDP(p,b,!!preservePrev);
 
-  // Steg 4: Två rundor nollsummepolering (skjut start/slut med samma nettotid + flytta 30 min mellan två dagar)
+  // Steg 4: Två rundor nollsummepolering (skjut start/slut med samma nettotid + flytta tid mellan två dagar)
   const mPen=v=>sh.mid[v]>EDGE_TOL?sh.mid[v]*800:sh.mid[v]*2;
   const weekNet=(p,w)=>{let s=0;for(let d=w*7;d<w*7+7;d++)if(m.row[p][d]>=0)s+=sh.net[m.row[p][d]];return s;};
   for(let round=0;round<3;round++){
@@ -189,9 +205,14 @@ function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
       for(let b=0;b<NB;b++){
         const b0=b*28,b1=Math.min(N,b0+28),wDays=[];
         for(let d=b0;d<b1;d++)if(m.row[p][d]>=0&&canW[p*N+d])wDays.push(d);
-        // 4a. Samma nettotid, bättre täckning (t.ex. 12:30–21:30 <-> 12:00–21:00)
+        // 4a. Samma nettotid, bättre täckning (hoppas över för luckfria dagar vid adjust för lägre omflyttning)
         for(const d of wDays){
           const i=p*N+d,v=m.row[p][d],g=m.grp[i],kd=skelKind[i]>0?skelKind[i]:(sh.eve[v]?2:1);
+          if(preservePrev){
+            const bg=(d*nG+g)*K;let gap=false;
+            for(let k=0;k<K;k++)if(m.cnt[bg+k]<need[bg+k]){gap=true;break;}
+            if(!gap)continue;
+          }
           const list=pEdge[p][kd].length?pEdge[p][kd]:m.av[p];
           let bv=-1,bc=covCost(d,g)+mPen(v);
           for(const nv of list){
@@ -240,12 +261,39 @@ function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
     if(!improved)break;
   }
 
-  // Steg 5: Säkerhetsnät mot sällsynta vilobrott (t.ex. extrema slumpade konfigurationer eller täta låsningar)
+  // Steg 5: Säkerhetsnät mot sällsynta vilobrott (t.ex. täta låsningar som torsdag kväll + ledig fredag + låst lördag 08:00).
+  // Försöker först byta ut ett olåst pass mot ett tidigare/kortare tillåtet pass (och återbalanserar blockets timmar);
+  // tar bort ett pass först som absolut sista utväg om inget byte räcker.
   for(const p of uPersons){
     for(let guard=0;guard<N;guard++){
       const out=[];evalPerson(p,out);
-      const breach=out.find(i=>i.sev==='hard'&&i.text.startsWith('För kort'));
-      if(!breach)break;
+      const b1=out.filter(i=>i.sev==='hard'&&i.text.startsWith('För kort')).length;
+      if(!b1)break;
+      // 5a. Byt pass på en olåst dag mot ett tillåtet pass som löser/minskar vilobrottet
+      let rd=-1,rv=-1,rc=1e18;
+      for(let d=0;d<N;d++){
+        const v=m.row[p][d];if(v<0||!canW[p*N+d])continue;
+        const g=m.grp[p*N+d],c0=covCost(d,g);
+        for(const nv of m.av[p]){
+          if(nv===v)continue;
+          setCell(p,d,nv,g);
+          const o2=[];evalPerson(p,o2);
+          const b2=o2.filter(i=>i.sev==='hard'&&i.text.startsWith('För kort')).length;
+          if(b2<b1){
+            const sc=(covCost(d,g)-c0)+Math.abs(sh.net[nv]-sh.net[v])*400+(sh.mid[nv]>EDGE_TOL?sh.mid[nv]*50:0);
+            if(sc<rc){rc=sc;rd=d;rv=nv;}
+          }
+          setCell(p,d,v,g);
+        }
+      }
+      if(rd>=0){
+        const oldNet=sh.net[m.row[p][rd]],g=m.grp[p*N+rd];
+        setCell(p,rd,rv,g);
+        skelKind[p*N+rd]=tokenOfShift(m,rv);
+        if(sh.net[rv]!==oldNet)runBlockDP(p,(rd/28)|0,false);
+        continue;
+      }
+      // 5b. Sista utväg: ta bort det minst kostsamma olåsta passet som löser vilobrottet
       let bd=-1,bc=1e18;
       for(let d=0;d<N;d++){
         const v=m.row[p][d];if(v<0||!canW[p*N+d])continue;
@@ -253,7 +301,6 @@ function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
         setCell(p,d,-1,-1);
         const o2=[];evalPerson(p,o2);
         const b2=o2.filter(i=>i.sev==='hard'&&i.text.startsWith('För kort')).length;
-        const b1=out.filter(i=>i.sev==='hard'&&i.text.startsWith('För kort')).length;
         const dc=covCost(d,g)-c0;
         setCell(p,d,v,g);
         if(b2<b1&&dc<bc){bc=dc;bd=d;}
@@ -266,10 +313,11 @@ function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp){
 
 /* Sista exakta kompensationspoleringen (med den enade evalBurden-formeln!):
    Byter täckningsbevarande pass/block mellan kollegor med samma tjänstgöringsgrad
-   för att finslipa helgvila, toppvecka, timmar efter 19 och sammanlagd balans. */
+   för att finslipa helgvila, toppvecka, timmar efter 19 och sammanlagd balans.
+   Använder fast utvärderingsbudget (helt deterministisk per frö, oberoende av CPU-last). */
 function polishFairnessUnit(m,uPersons){
   const N=m.N,WK=m.WK;if(uPersons.length<2)return;
-  const deadline=Date.now()+180;
+  let evals=0,maxEvals=15000;
   const rngOf=(ls,fn)=>{const vs=ls.map(fn);return [Math.min(...vs),Math.max(...vs)];};
   const evalP=(p,t)=>{
     const out=[],s=evalPerson(p,out),canEve=m.shareE[p]>0;
@@ -282,7 +330,7 @@ function polishFairnessUnit(m,uPersons){
     if(canEve&&(s.ev<L.ev[0]||s.ev>L.ev[1]||s.weEve<L.weE[0]||s.weEve>L.weE[1]||s.friEve<L.fri[0]||s.friEve>L.fri[1]))return false;
     return true;};
 
-  for(let round=0;round<4&&Date.now()<deadline;round++){
+  for(let round=0;round<4&&evals<maxEvals;round++){
     const byPct=new Map(),ps=new Map();
     for(const p of uPersons){
       const s=evalPerson(p);if(!s.n)continue;
@@ -292,7 +340,7 @@ function polishFairnessUnit(m,uPersons){
     }
     let any=false;
     byPct.forEach(list=>{
-      if(list.length<2||Date.now()>=deadline)return;
+      if(list.length<2||evals>=maxEvals)return;
       const ls=list.map(p=>ps.get(p)),pe=ls.filter(y=>y.canEve),ep=pe.length?pe:ls;
       const t=computeCohortTargets(ls);
       const L={ev:rngOf(ep,y=>y.ev),weE:rngOf(ep,y=>y.weEve),fri:rngOf(ep,y=>y.friEve),mon:rngOf(ls,y=>y.monDay),
@@ -300,6 +348,7 @@ function polishFairnessUnit(m,uPersons){
       const cur=new Map();list.forEach(p=>cur.set(p,evalP(p,t)));
       const ord=[...list].sort((a,b)=>Math.abs(cur.get(b).b)-Math.abs(cur.get(a).b));
       const tryDays=(p,q,ds)=>{
+        if(++evals>maxEvals)return false;
         const sv=ds.map(d=>[d,m.row[p][d],m.grp[p*N+d],m.row[q][d],m.grp[q*N+d]]);
         for(const [d,vp,gp,vq,gq] of sv){setRaw(p,d,vq,gq);setRaw(q,d,vp,gp);}
         const np=evalP(p,t),nq=evalP(q,t),cp2=cur.get(p),cq2=cur.get(q);
@@ -310,7 +359,7 @@ function polishFairnessUnit(m,uPersons){
         for(const [d,vp,gp,vq,gq] of sv){setRaw(p,d,vp,gp);setRaw(q,d,vq,gq);}
         return false;
       };
-      for(let ai=0;ai<ord.length&&Date.now()<deadline;ai++)for(let bi=ai+1;bi<ord.length;bi++){
+      for(let ai=0;ai<ord.length&&evals<maxEvals;ai++)for(let bi=ai+1;bi<ord.length&&evals<maxEvals;bi++){
         const p=ord[ai],q=ord[bi];if(Math.abs(cur.get(p).b-cur.get(q).b)<.25)continue;
         const sameG=m.home[p]===m.home[q];
         for(let d=0;d<N;d++){

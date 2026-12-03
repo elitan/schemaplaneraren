@@ -254,8 +254,13 @@ async function solveFresh(record){
   setBusy(true,'fresh',useW?Math.min(maxW,unitIdxs.length*maxTracksPerUnit):1);
   try{
     const merged={};
+    let bestMap=null;
     if(useW){
-      const bestMap=await runUnitBudget(unitIdxs,{S,iters,baseSeed,maxWorkers:maxW,budgetMs,maxTracksPerUnit,id});if(id!==runId)return;
+      try{bestMap=await runUnitBudget(unitIdxs,{S,iters,baseSeed,maxWorkers:maxW,budgetMs,maxTracksPerUnit,id});}
+      catch(e){if(id!==runId)return;bestMap=null;}
+      if(id!==runId)return;
+    }
+    if(bestMap){
       bestMap.forEach(r=>Object.assign(merged,r.rows));
     }else{
       for(let ji=0;ji<unitIdxs.length&&!stopReq;ji++){
@@ -269,14 +274,16 @@ async function solveFresh(record){
     S.schedule=extract();S.stale=false;A=analyze();moved=new Set();
     if(record||!S.example)persist();else store();
   }catch(e){console.error(e);toast('Något gick fel när schemat lades. Försök igen.');}
-  finally{killWorkers();if(id===runId){setBusy(false);if(!A&&M){A=analyze();}renderAll();}}
+  finally{if(id===runId){killWorkers();setBusy(false);if(!A&&M){A=analyze();}renderAll();}}
   if(id===runId&&record)toast('Schemat är omlagt',true);
 }
 
 /* Anpassar schemat efter en ändring: räknar bara om berörd avdelning (övriga står helt orörda)
    så att ändringen blir nästan ögonblicklig och stör så få kollegor som möjligt. */
 async function adjust(prev,skipKey,msg,targetUnits){
-  if(busy)return;const id=++runId;
+  if(busy)return;
+  if(!prev||!Object.keys(prev).length)return solveFresh(false);
+  const id=++runId;
   const hw=(typeof navigator!=='undefined'&&navigator.hardwareConcurrency)||2;
   const maxW=Math.min(2,Math.max(1,hw));
   S=normalize(S);M=buildModel(S);
@@ -293,8 +300,13 @@ async function adjust(prev,skipKey,msg,targetUnits){
     // Behåll orörda avdelningar exakt som tidigare
     const touchedSet=new Set(units);
     M.staff.forEach((x,p)=>{if(!touchedSet.has(M.unit[p])&&prev&&prev[x.id])merged[x.id]=clone(prev[x.id]);});
+    let bestMap=null;
     if(useW){
-      const bestMap=await runUnitJobs(jobs,maxW,id);if(id!==runId)return;
+      try{bestMap=await runUnitJobs(jobs,maxW,id);}
+      catch(e){if(id!==runId)return;bestMap=null;}
+      if(id!==runId)return;
+    }
+    if(bestMap){
       bestMap.forEach(r=>Object.assign(merged,r.rows));
     }else{
       for(let ji=0;ji<units.length;ji++){
@@ -310,7 +322,7 @@ async function adjust(prev,skipKey,msg,targetUnits){
     if(skipKey)skipKey.forEach(k=>moved.delete(k));
     persist();
   }catch(e){console.error(e);toast('Något gick fel. Ändringen är sparad, men schemat kunde inte anpassas.');}
-  finally{killWorkers();if(id===runId){setBusy(false);renderAll();}}
+  finally{if(id===runId){killWorkers();setBusy(false);renderAll();}}
   if(id!==runId)return;
   const n=moved.size;
   toast(msg+(n?` · ${n} ${n===1?'annan ruta':'andra rutor'} justerades`:''),true);

@@ -32,6 +32,12 @@ const css = read('src/styles.css').trimEnd();
 const markup = read('src/markup.html').trimEnd();
 const engine = ENGINE_FILES.map(f => `/* === ${f} === */\n${read(f).trimEnd()}`).join('\n\n');
 const ui = UI_FILES.map(f => `/* === ${f} === */\n${read(f).trimEnd()}`).join('\n\n');
+for (const [label, src] of [['engine', engine], ['ui', ui]]) {
+  if (/<\/script>/i.test(src)) {
+    console.error(`Build failed: literal </script> found in ${label} sources.`);
+    process.exit(1);
+  }
+}
 
 const out = [
   head,
