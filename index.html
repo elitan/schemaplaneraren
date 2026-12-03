@@ -2486,7 +2486,7 @@ const yieldNow=()=>document.hidden?new Promise(r=>{const c=new MessageChannel();
 /* Parallella Web Workers per avdelning, skapade direkt ur <script id="engine">.
    Varje avdelning löses oberoende i flera spår och det bästa resultatet per avdelning väljs.
    Vid enskild passändring (adjust) räknas bara berörd avdelning om, övriga står helt still. */
-let workerURL=null,activeWorkers=[],stopReq=false,busyKind='',busyThreads=1;
+let workerURL=null,activeWorkers=[],stopReq=false,stopNowCb=null,busyKind='',busyThreads=1;
 function getWorkerURL(){
   if(workerURL)return workerURL;
   if(typeof Worker==='undefined'||typeof Blob==='undefined')return null;
@@ -2498,8 +2498,9 @@ function getWorkerURL(){
   try{workerURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}catch(e){workerURL=null;}
   return workerURL;
 }
-function killWorkers(){activeWorkers.forEach(w=>{try{w.terminate();}catch(e){}});activeWorkers=[];}
+function killWorkers(){activeWorkers.forEach(w=>{try{w.terminate();}catch(e){}});activeWorkers=[];stopNowCb=null;}
 function stopSolve(){if(!busy||stopReq)return;stopReq=true;const b=$('#btnStop');if(b){b.disabled=true;b.textContent='Avslutar…';}
+  if(stopNowCb&&stopNowCb())return;
   activeWorkers.forEach(w=>{try{w.postMessage({type:'stop'});}catch(e){}});}
 
 /* Kör ett jobb per (avdelning, spår) på upp till maxWorkers parallella Web Workers och väljer bäst per avdelning. */
@@ -2534,6 +2535,98 @@ function runUnitJobs(jobs,maxWorkers,id){
   });
 }
 
+/* Tidsbudgeterad parallell flerspårspool: startar kontinuerligt nya spår per avdelning tills tidsbudgeten
+   (eller maxTracksPerUnit) är nådd, väljer alltid bästa resultat per avdelning och låter "Använd bästa hittills"
+   avsluta omedelbart så snart varje avdelning har minst ett klart förslag. */
+function runUnitBudget(unitIdxs,opts){
+  const url=getWorkerURL();if(!url||!unitIdxs.length)return null;
+  const {S:state,iters,baseSeed,maxWorkers,budgetMs,maxTracksPerUnit,id}=opts;
+  const maxTotal=unitIdxs.length*maxTracksPerUnit;
+  const nW=Math.min(maxWorkers,maxTotal),workers=[];
+  try{for(let k=0;k<nW;k++)workers.push(new Worker(url));}
+  catch(e){workers.forEach(w=>{try{w.terminate();}catch(_){}});return null;}
+  activeWorkers=workers;
+  const bestByUnit=new Map(),startedPerU=new Map(),activeFrac=new Map();
+  unitIdxs.forEach(ui=>startedPerU.set(ui,0));
+  const t0=Date.now();
+  let rr=0,nextJobId=0,inFlight=0,doneCount=0,settled=false,timer=null;
+
+  const updateNote=()=>{
+    const el=$('#snote');
+    if(!el)return;
+    const base=nW>1?`Söker i ${nW} parallella spår och väljer det bästa per avdelning`:'Söker efter det bästa schemat';
+    el.textContent=doneCount>0?`${base} · ${doneCount} försök klara.`:`${base}.`;
+  };
+  const updateProg=()=>{
+    if(settled||id!==runId)return;
+    let fracSum=0;activeFrac.forEach(f=>fracSum+=f);
+    const doneFrac=(doneCount+fracSum)/maxTotal;
+    const timeFrac=budgetMs>0?Math.min(.99,(Date.now()-t0)/budgetMs):0;
+    const allHaveOne=bestByUnit.size===unitIdxs.length;
+    setProgress(allHaveOne?Math.max(doneFrac,timeFrac):Math.min(.95,Math.max(doneFrac,timeFrac*.85)));
+  };
+
+  return new Promise((res,rej)=>{
+    const finish=()=>{
+      if(settled)return;settled=true;
+      if(timer){clearInterval(timer);timer=null;}
+      killWorkers();setProgress(1);res(bestByUnit);
+    };
+    const fail=err=>{
+      if(settled)return;settled=true;
+      if(timer){clearInterval(timer);timer=null;}
+      killWorkers();rej(err);
+    };
+    stopNowCb=()=>{
+      if(bestByUnit.size===unitIdxs.length){finish();return true;}
+      return false;
+    };
+    const nextUnit=()=>{
+      // Garantera minst ett spår per avdelning först; därefter round-robin så länge budget och tak tillåter
+      for(let tries=0;tries<unitIdxs.length;tries++){
+        const ui=unitIdxs[(rr++)%unitIdxs.length];
+        const st=startedPerU.get(ui);
+        if(st===0)return ui;
+      }
+      if(stopReq||Date.now()-t0>=budgetMs)return -1;
+      for(let tries=0;tries<unitIdxs.length;tries++){
+        const ui=unitIdxs[(rr++)%unitIdxs.length];
+        if(startedPerU.get(ui)<maxTracksPerUnit)return ui;
+      }
+      return -1;
+    };
+    const dispatch=w=>{
+      if(settled||id!==runId)return;
+      const ui=nextUnit();
+      if(ui<0){if(inFlight===0)finish();return;}
+      const k=startedPerU.get(ui);startedPerU.set(ui,k+1);
+      const jobId=nextJobId++;
+      inFlight++;activeFrac.set(jobId,0);
+      w.postMessage({jobId,kind:'fresh',S:state,ui,iters,seed:(baseSeed+ui*131+k*7919)>>>0});
+    };
+    timer=setInterval(()=>{
+      if(settled||id!==runId){clearInterval(timer);timer=null;return;}
+      updateProg();
+      // Avsluta mjukt när budgeten löpt ut och alla avdelningar har minst ett färdigt förslag
+      if(Date.now()-t0>=budgetMs&&bestByUnit.size===unitIdxs.length)finish();
+    },150);
+    workers.forEach(w=>{
+      w.onmessage=ev=>{const m=ev.data;if(settled||id!==runId)return;
+        if(m.type==='progress'){activeFrac.set(m.jobId,m.frac);updateProg();}
+        else if(m.type==='done'){
+          inFlight--;doneCount++;activeFrac.delete(m.jobId);
+          const prev=bestByUnit.get(m.ui);
+          if(!prev||m.hard<prev.hard||(m.hard===prev.hard&&m.score<prev.score))bestByUnit.set(m.ui,m);
+          updateNote();updateProg();
+          if((stopReq||Date.now()-t0>=budgetMs)&&bestByUnit.size===unitIdxs.length){finish();return;}
+          dispatch(w);
+        }else if(m.type==='error')fail(new Error(m.message));};
+      w.onerror=ev=>fail(new Error(ev.message||'Worker-fel'));
+      dispatch(w);
+    });
+  });
+}
+
 // Medan motorn söker visar statusrutan vad som händer och hur långt den kommit, och schemat tonas ner.
 function setBusy(b,kind,threads){busy=b;stopReq=false;busyKind=b?(kind||'fresh'):'';busyThreads=b?(threads||1):1;
   const nb=$('#btnNew');if(nb)nb.disabled=b;$('#progress').hidden=!b;if(b)$('#pbar').style.width='0%';
@@ -2544,20 +2637,21 @@ function setProgress(f){const pc=(Math.min(1,f)*100).toFixed(0)+'%';$('#pbar').s
 async function solveFresh(record){
   if(busy)return;if(record)snapshot();const id=++runId;
   const hw=(typeof navigator!=='undefined'&&navigator.hardwareConcurrency)||2;
-  const maxW=Math.min(4,Math.max(1,hw));
+  const maxW=Math.min(8,Math.max(1,hw));
   M=buildModel(S);
   const unitIdxs=M.U.map((_,ui)=>ui).filter(ui=>M.staff.some((_,p)=>M.unit[p]===ui));
-  const tracksPerUnit=unitIdxs.length<=1?maxW:unitIdxs.length<=2?Math.min(2,maxW):1;
   const baseSeed=(Math.random()*1e9)|0;
-  const iters=S.settings.iterations||1000000;
-  const jobs=[];
-  unitIdxs.forEach(ui=>{for(let k=0;k<tracksPerUnit;k++)jobs.push({kind:'fresh',S,ui,iters,seed:(baseSeed+ui*131+k*7919)>>>0});});
-  const useW=!!getWorkerURL()&&jobs.length>0;
-  setBusy(true,'fresh',useW?Math.min(maxW,jobs.length):1);
+  // Första laddningen (demo/guide) hålls snabb (~3,5 s); "Lägg om schemat" söker djupare (~12 s, upp till 32 spår/avd).
+  const deep=!!record;
+  const iters=deep?Math.max(1200000,S.settings.iterations||1000000):(S.settings.iterations||1000000);
+  const budgetMs=deep?12000:3500;
+  const maxTracksPerUnit=deep?32:8;
+  const useW=!!getWorkerURL()&&unitIdxs.length>0;
+  setBusy(true,'fresh',useW?Math.min(maxW,unitIdxs.length*maxTracksPerUnit):1);
   try{
     const merged={};
     if(useW){
-      const bestMap=await runUnitJobs(jobs,maxW,id);if(id!==runId)return;
+      const bestMap=await runUnitBudget(unitIdxs,{S,iters,baseSeed,maxWorkers:maxW,budgetMs,maxTracksPerUnit,id});if(id!==runId)return;
       bestMap.forEach(r=>Object.assign(merged,r.rows));
     }else{
       for(let ji=0;ji<unitIdxs.length&&!stopReq;ji++){
@@ -2648,7 +2742,7 @@ function renderStatus(){
   if(busy){const fresh=busyKind!=='adjust';el.className='status wait busy';
     const note=fresh?(busyThreads>1?`Söker i ${busyThreads} parallella spår och väljer det bästa schemat.`:'Motorn prövar miljontals kombinationer för att hitta det bästa schemat.'):'Det tar några sekunder.';
     el.innerHTML=`<div class="shead"><span class="sicon spin">${ICON_WAIT}</span><span class="stext"><b>${fresh?'Lägger ett nytt schema':'Anpassar schemat'}</b>`+
-      `<span>${note}</span></span><span class="spct" id="spct">0 %</span>${fresh?`<button class="btn small" id="btnStop"${stopReq?' disabled':''}>${stopReq?'Avslutar…':'Använd bästa hittills'}</button>`:''}</div>`+
+      `<span id="snote">${note}</span></span><span class="spct" id="spct">0 %</span>${fresh?`<button class="btn small" id="btnStop"${stopReq?' disabled':''}>${stopReq?'Avslutar…':'Använd bästa hittills'}</button>`:''}</div>`+
       `<div class="strack"><div class="sbar" id="sbar"></div></div>`;return;}
   if(!M.P){el.className='status wait';
     el.innerHTML=`<div class="shead"><span class="sicon">${ICON_WAIT}</span><span class="stext"><b>Ingen personal ännu</b><span>Lägg till personal nedan, sedan läggs schemat.</span></span></div>`;return;}

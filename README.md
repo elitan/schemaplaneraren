@@ -112,7 +112,7 @@ Prioritetsnivåerna i `W`:
 5. **Återhämtning (`run`, `eveRun`, `singleOff`, `offOver`, `friOff`).** Arbetsdagar i rad, ledighet i block, långledighet utan överspill, minst 14 h vila mellan pass och fredagsfri före kort ledig helg.
 6. **Rättvisa och utlåning (`fair`, `away`, `midToken`, `stab`).** Lika fördelning av kvällar, helgkvällar, fredagar, måndagar och sammanlagd balans inom respektive tjänstgöringsgrad och avdelning.
 
-"Lägg om schemat" löser varje avdelning i parallella Web Workers (byggda direkt ur `<script id="engine">` i `index.html`) och väljer det bästa resultatet per avdelning, med knappen **Använd bästa hittills** för att avsluta i förtid. Manuella ändringar av enskilda pass kör bara om den berörda avdelningen (oftast under 0,2 sekunder) och lämnar övriga avdelningar helt orörda. Om Web Workers inte är tillgängliga faller motorn tillbaka på huvudtråden.
+"Lägg om schemat" söker i upp till 8 parallella Web Workers (byggda direkt ur `<script id="engine">` i `index.html`) med en tidsbudget på ~12 sekunder (upp till 32 oberoende försök per avdelning, eller ~3,5 s vid första demoladdningen) och väljer alltid det bästa resultatet per avdelning. Knappen **Använd bästa hittills** avslutar omedelbart så snart varje avdelning har minst ett klart förslag. Manuella ändringar av enskilda pass kör bara om den berörda avdelningen (oftast under 0,2 sekunder) och lämnar övriga avdelningar helt orörda. Om Web Workers inte är tillgängliga faller motorn tillbaka på huvudtråden.
 
 ## Filer
 
