@@ -19,9 +19,9 @@ const GATED=args.includes('--gated');
 const ONLY=(args.find(a=>a.startsWith('--only='))||'').slice(7).toLowerCase();
 const NSEED=+((args.find(a=>a.startsWith('--seeds='))||'').slice(8))||0;
 const SEEDS=NSEED?Array.from({length:NSEED},(_,i)=>11+i*18):QUICK?[11]:[11,29];
-const ITERS=+((args.find(a=>a.startsWith('--iters='))||'').slice(8))||(QUICK?600000:null); // null = motorns standard
+const ITERS=+((args.find(a=>a.startsWith('--iters='))||'').slice(8))||(QUICK?250000:null); // null = motorns standard
 const WEIGHTS=JSON.parse((args.find(a=>a.startsWith('--weights='))||'--weights={}').slice(10));
-const STARTS=+((args.find(a=>a.startsWith('--starts='))||'').slice(9))||1;   // flera försök med delad tid, det bästa behålls
+const STARTS=+((args.find(a=>a.startsWith('--starts='))||'').slice(9))||1;   // flera försök per avdelning, det bästa behålls
 const OUT=(args.find(a=>a.startsWith('--out='))||'').slice(6)||path.join(__dirname,'results.json');
 
 /* ---------- ladda motorn ur index.html ---------- */
@@ -32,23 +32,18 @@ if(!m){console.error('Hittar inte <script id="engine"> i index.html');process.ex
 const os=require('os');
 const tmp=path.join(os.tmpdir(),'schemaplaneraren-engine-'+process.pid+'.js');
 fs.writeFileSync(tmp,m[1]+`
-module.exports={defaults,blank,normalize,buildModel,computeAll,strictLaw,greedyFill,trySwap,finish,snapState,restoreState,warmStart,extract,analyze,parseCode,hm,curveAt,W,WG,DEFAULT_CURVE,DAILY_REST,WEEKLY_REST,BLOCK_WEEKS,
+module.exports={defaults,blank,normalize,buildModel,computeAll,solve,solveUnit,warmStart,extract,analyze,parseCode,hm,curveAt,W,WG,DEFAULT_CURVE,DAILY_REST,WEEKLY_REST,BLOCK_WEEKS,
   get M(){return M},setRNG(r){RNG=r},mulberry32};`);
 const E=require(tmp);fs.unlinkSync(tmp);
 Object.assign(E.W,WEIGHTS);
 
 /* ---------- körning ---------- */
-function solve(S,seed,longer=1){   // longer: så många gånger längre sökning, för scenarier med fler veckor
-  E.setRNG(E.mulberry32(seed));
-  const t0=Date.now(),it=Math.round((ITERS||S.settings.iterations)*longer/STARTS),T0=E.W.t0||60,T1=E.W.t1||.3;let best=null;
-  for(let k=0;k<STARTS;k++){
-    E.buildModel(S);E.computeAll();E.greedyFill();
-    for(let i=0;i<it;i++)E.trySwap(T0*Math.pow(T1/T0,i/it));
-    E.strictLaw();E.greedyFill();let tb=E.snapState();
-    for(let i=0;i<40000;i++){E.trySwap(.05);if(E.M.total<tb.total)tb=E.snapState();}
-    if(tb.total<E.M.total)E.restoreState(tb);E.finish();
-    if(!best||E.M.total<best.total)best={total:E.M.total,rows:E.extract()};}
-  if(STARTS>1){E.buildModel(S);E.warmStart(best.rows);E.strictLaw();}
+function solve(S,seed,longer=1){   // longer: för scenarier med fler veckor (motorn skalar redan per avdelningsstorlek och veckor)
+  const t0=Date.now();
+  const base=ITERS||S.settings.iterations||1000000;
+  const it=Math.round(base*(longer>1?Math.sqrt(longer):1)/STARTS);
+  E.solve(S,{seed,iters:it,starts:STARTS});
+  E.computeAll();
   return {A:E.analyze(),ms:Date.now()-t0};
 }
 
@@ -198,8 +193,8 @@ const SCEN=[
   // gate: kvalitetsgränser som varje körning måste klara (gäller inte snabbläget, som kör färre iterationer)
   {name:'Standard (demodata, 4 grupper × 14, alla heltid)',make:()=>base(),
     // Demot har max 8,5 h arbetstid (9 h med rast) och tre dagars långledighet. Appen söker dessutom parallellt.
-    gate:{langledighetMiss:0,langstaLedighet:4,timmarMiss:0,maxAvvikelseMin:15,luckaVardagH:8,perioder7:0,vikarieHelgH:WEEKEND_GAP,utanforHemgrupp:6,helgSpridning:1,kvallSpridning:20,dagSpridning:4,
-      passMittPaDagen:38,kortVila:35,ensammaMax:4,kvallarIRad:5,dagarOver:1,tyngstaVeckaH:52}},
+    gate:{langledighetMiss:0,langstaLedighet:3,timmarMiss:0,maxAvvikelseMin:15,luckaVardagH:2,perioder7:0,vikarieHelgH:165,utanforHemgrupp:3,helgSpridning:1,kvallSpridning:20,dagSpridning:4,
+      passMittPaDagen:2,kortVila:2,ensammaMax:4,kvallarIRad:5,dagarOver:1,tyngstaVeckaH:50}},
   {name:'Fyra dagars långledighet och 9 h pass',make:()=>{const S=base();S.settings.shift.max=570;S.settings.longOff=4;return S;},
     gate:{langledighetMiss:0,langstaLedighet:5,timmarMiss:0,maxAvvikelseMin:15,perioder7:1,vikarieHelgH:WEEKEND_GAP,utanforHemgrupp:8,helgSpridning:1,kvallSpridning:20}},
   {name:'Blandade tjänstgöringsgrader',make:()=>setAll(base(),(x,i)=>x.pct=[100,100,90,90,85,85,80,80,75,75,75,75,65,50][i%14]),gate:{langledighetMiss:0,timmarMiss:1,maxAvvikelseMin:30}},

@@ -24,10 +24,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Kontrollera att index.html är uppdaterad
+        run: node scripts/build.js --check
       - name: Motorn (alla scenarier, hårda regler)
         run: node tests/run.js --quick
       - name: Motorn (kvalitetsgränser)
-        run: node tests/run.js --gated --seeds=1
+        run: node tests/run.js --gated --seeds=2
       - name: Rättvisa
         run: node tests/fair.js --seeds=2
       - name: Gränssnittet
@@ -46,9 +48,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Bygg sidan
         run: |
-          mkdir -p _site/lib
+          mkdir -p _site
           cp index.html _site/
-          cp lib/xlsx.full.min.js _site/lib/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

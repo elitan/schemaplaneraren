@@ -140,8 +140,10 @@ function expect(cond,msg){if(!cond)throw new Error(msg);}
       await js('const t=document.getElementById("pasteArea");t.value="Test Testsson\\t75\\nPer Persson\\t50%";t.dispatchEvent(new Event("input",{bubbles:true}))');
       expect(/2 personer hittades/.test(await js('document.getElementById("pastePrev").innerText')),'förhandsvisningen stämmer inte');
       await js('document.getElementById("shClose").click()');});
-    await step('Excel-underlaget har en rad per person',async()=>{
-      expect(await js('buildCSV().split("\\r\\n").length===M.P+1'),'fel antal rader');});
+    await step('Excel-underlaget har en rad per person och inbyggd .xlsx-export skapar giltig ZIP',async()=>{
+      expect(await js('buildCSV().split("\\r\\n").length===M.P+1'),'fel antal rader i CSV');
+      const x=await js('(async()=>{const sh=buildWorkbookSheets();const b=await buildXlsxBytes(sh);return {len:b.length,pk:b[0]===0x50&&b[1]===0x4b,n:sh.length,want:M.WK+2};})()');
+      expect(x.pk&&x.len>2000&&x.n===x.want,`ogiltig .xlsx (${x.len} B, pk=${x.pk}, flikar=${x.n}/${x.want})`);});
     await step('Verksamhetens namn visas i toppfältet',async()=>{
       await js('document.querySelector("#mainNav [data-tab=regler]").click()');
       await js('{const i=document.getElementById("st-org");i.value="Testgården";i.dispatchEvent(new Event("change",{bubbles:true}))}');

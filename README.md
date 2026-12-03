@@ -97,39 +97,46 @@ Vilan går inte att ändra. Den går före bemanningen: systemet lämnar hellre 
 
 ## Motorn
 
-Motorn söker ett schema med lägsta möjliga straffpoäng, i tre steg:
+Motorn löser varje avdelning oberoende (och vid utlåning "aldrig" varje grupp för sig) i tre faser:
 
-1. En snabb första fördelning.
-2. Simulerad glödgning med sökdrag som flyttar passets start eller slut (med fokus på dagens kanter), lägger till eller tar bort ett pass, flyttar ett pass till en annan dag, byter tider mellan två av personens egna pass, byter dag eller 2–3-dagarsblock (som hela arbetshelger fre–sön) med en kollega och lånar ut till en annan grupp. Varje drag räknar bara om de personer och dagar det berör.
-3. Finslipning av start- och sluttider (inklusive att flytta pass mitt på dagen till dagens kanter och rättvända närliggande pass), så att alla får exakt sina timmar.
+1. **Exakt per-person DP (Fas 1):** skär varje persons fyraveckorsperiod direkt efter den garanterade långledigheten, så att det cykliska problemet blir en exakt acyklisk kortaste-väg-graf. Ger direkt ett lagligt startschema (11 h dygnsvila, 36 h kalenderveckovila, helgrytm och genomförbart antal arbetsdagar).
+2. **Kantbaserad sökning (Fas 2):** förfinar skelettet (`LEDIG`, `TIDIG/DAG`, `KVÄLL` samt adaptivt `MELLAN` när kurvan eller personliga begränsningar kräver det) med 15 ortogonala vikter i `W`, temperaturstyrd rättviseramp och en täckningsbevarande 2-persons-bytespolering.
+3. **Exakt tidssättning & balanspolering (Fas 3):** tilldelar exakta `(start, slut)`-tider med en deterministisk 15-minuters subset-sum-DP per person och fyraveckorsperiod (vilket garanterar 0 minuters timavvikelse även för blandade deltider som 65 % och 85 %), följt av nollsummepolering och rättvisepolering med samma enade balansformel (`evalBurden`) som visas i fliken Rättvisa.
 
-Reglerna är namngivna funktioner (`lawDailyRest`, `lawWeeklyRest`, `hours`, `weekends`, `workDays`, `restAroundOff`, `evenWeeks`, `fairness`, `other`). Vikterna ligger i prioritetsnivåer i `W`:
+Prioritetsnivåerna i `W`:
 
-1. **Vila enligt arbetstidslagen.** Ett brott kostar mer än både ett tomt pass och de timmar passet ger. Inför slutfasen gäller full vikt, så inget brott finns kvar i det färdiga schemat.
-2. **Bemanningskurvan,** per person och timme som saknas. Luckor på vardagar väger tyngre än på helger, som går till vikarie. Personal utöver kurvan kostar i kvadrat upp till fem personer, så att den sprids jämnt över dagarna. Mitt på dagen möts morgon- och kvällspassen, och överskottet där får inte väga tyngre än exakta timmar.
-3. **Exakta timmar.**
-4. **Helgrytmen.** En arbetshelg är både lördag och söndag för alla, och det väger tyngre än att spara in en arbetsdag.
-5. **Återhämtning:** arbetsdagar i rad och per vecka, ledighet i block, en långledighet om tre eller fyra dagar per fyraveckorsperiod, vila runt ledigheten, jämna veckor, 14 timmars vila mellan passen och högst tre kvällar i rad.
-6. **Rättvisa och övrigt:** lika andel kvällar för alla på vardagar och helger, lika många fredagskvällar och måndagsmorgnar (med extra straff för avvikelser över 1 och för fredagskväll före kort ledig helg), lika få arbetsdagar, pass först eller sist på dagen och hemgruppen.
+1. **Vila enligt arbetstidslagen (`law`).** Dygnsvila (11 h) och kalenderveckovila (36 h) går alltid först.
+2. **Exakta timmar (`workDays`, `overDays`).** Arbetsdagarna hålls i det intervall där exakta timmar per fyraveckorsperiod är nåbara.
+3. **Bemanningskurvan (`shortWd`, `shortWe`, `surplus`, `surplusLate`).** Luckor på vardagar väger tyngre än på helger (som går till vikarie). Överskott sprids jämnt i kvadrat över vardagar och styrs till dagen.
+4. **Helgrytmen (`wkMiss`).** En arbetshelg har både lördag och söndag.
+5. **Återhämtning (`run`, `eveRun`, `singleOff`, `offOver`, `friOff`).** Arbetsdagar i rad, ledighet i block, långledighet utan överspill, minst 14 h vila mellan pass och fredagsfri före kort ledig helg.
+6. **Rättvisa och utlåning (`fair`, `away`, `midToken`, `stab`).** Lika fördelning av kvällar, helgkvällar, fredagar, måndagar och sammanlagd balans inom respektive tjänstgöringsgrad och avdelning.
 
-"Lägg om schemat" söker i upp till 4 parallella Web Workers (byggda direkt ur `<script id="engine">` utan byggsteg) och väljer det bästa resultatet, med skalfaktor för större scheman (t.ex. 8 veckor) och knappen **Använd bästa hittills** för att avsluta i förtid. Ändringar av enskilda pass tar cirka 2 sekunder. Om Web Workers inte är tillgängliga faller motorn tillbaka på huvudtråden i små steg.
+"Lägg om schemat" löser varje avdelning i parallella Web Workers (byggda direkt ur `<script id="engine">` i `index.html`) och väljer det bästa resultatet per avdelning, med knappen **Använd bästa hittills** för att avsluta i förtid. Manuella ändringar av enskilda pass kör bara om den berörda avdelningen (oftast under 0,2 sekunder) och lämnar övriga avdelningar helt orörda. Om Web Workers inte är tillgängliga faller motorn tillbaka på huvudtråden.
 
 ## Filer
 
-- `index.html`: hela appen, med motorn i `<script id="engine">`.
-- `lib/xlsx.full.min.js`: SheetJS 0.18.5 (Apache 2.0) för Excel-filen. Den laddas först när någon laddar ner Excel. Utan den blir det en CSV-fil.
-- `tests/`: testsviten för motorn och klicktestet för gränssnittet.
-- `.github/workflows/pages.yml`: kör testerna och publicerar appen på GitHub Pages vid varje push till `main`.
+- `src/`: källkoden uppdelad i tydliga moduler:
+  - `src/head.html`, `src/styles.css`, `src/markup.html`: HTML-skal och CSS.
+  - `src/engine/{constants,model,fairness,dp,search,timing,solver}.js`: den avdelningsvisa 3-fasmotorn och den enade rättviseanalysen.
+  - `src/export/xlsx.js`: inbyggd OOXML-skrivare (`.xlsx` utan externa bibliotek, med `CompressionStream('deflate-raw')` och CSV-reserv).
+  - `src/ui/app.js`: gränssnittet, Web Worker-orkestrering och lokal lagring.
+- `scripts/build.js`: sätter ihop `src/` till en fristående `index.html` utan externa beroenden (`node scripts/build.js`, eller `--check` i CI).
+- `index.html`: den färdigbyggda, fristående appen (med motorn i `<script id="engine">`).
+- `tests/`: testsviten för motorn, rättvisemätningen och klicktestet för gränssnittet.
+- `.github/workflows/pages.yml`: kontrollerar bygget, kör testerna och publicerar `index.html` på GitHub Pages vid varje push till `main`.
 
 ## Tester
 
 ```
-node tests/run.js            # alla scenarier med 2 slumptal, några minuter
-node tests/run.js --quick    # snabbkontroll av hårda regler, under en minut
-node tests/run.js --gated    # bara scenarier med kvalitetsgränser
+node scripts/build.js        # bygger fristående index.html från src/
+node scripts/build.js --check # kontrollerar att index.html matchar src/
+node tests/run.js            # alla 33 scenarier med 2 slumptal (~30 s)
+node tests/run.js --quick    # snabbkontroll av hårda regler (~10 s)
+node tests/run.js --gated    # bara scenarier med kvalitetsgränser (~15 s)
 node tests/run.js --only=helg --seeds=6
-node tests/fair.js           # rättvisemätning (15 miljoner steg, 3 upplägg)
-node tests/ui.js             # klicktest av gränssnittet i Chrome utan fönster, cirka en minut
+node tests/fair.js           # rättvisemätning (3 upplägg, ~5 s)
+node tests/ui.js             # klicktest av gränssnittet i Chrome utan fönster (~5 s)
 node tests/sweep.js --only=standard --seeds=4 '{}' '{"away":120}'   # jämför vikter
 ```
 
@@ -158,19 +165,19 @@ Hårda regler kontrolleras med en egen, oberoende räkning:
 **Kvalitetsgränser** larmar om en ändring gör schemat sämre. I standardfallet (demot med 8,5 h pass och tre dagars långledighet) gäller, utöver ett eget scenario för fyra dagars långledighet och 9 h pass:
 
 - alla får exakta timmar
-- alla har sin långledighet, och ingen ett block längre än fyra dagar i demot (fem dagar vid fyradagars långledighet)
-- högst åtta timmars lucka i kurvan på vardagar (appen söker parallellt i 4 spår och brukar nå 0 timmar)
+- alla har sin långledighet, och ingen ett block längre än tre dagar i demot (fem dagar vid fyradagars långledighet)
+- högst två timmars lucka i kurvan på vardagar (motorn når normalt 0 timmar)
 - alla har lika många helgpass, högst ett skiljer
 - kvällsandelen skiljer högst 20 procentenheter mellan personer
-- vid samma tid i samma grupp skiljer det högst 4 personer mellan två vardagar (appen brukar hamna på 2–3)
+- vid samma tid i samma grupp skiljer det högst 4 personer mellan två vardagar
 - inga arbetsperioder om 7 dagar i rad i demot
-- högst 170 helgtimmar till vikarie (demots helgkurva kräver cirka 145 timmar mer än personalen kan täcka med varannan helg)
-- högst 6 % utanför hemgruppen
-- högst 38 pass mitt på dagen av cirka 1000 (appen brukar ha 5–10)
-- högst 35 gånger med kortare vila än 14 timmar mellan två pass (appen brukar ha 5–10)
-- ingen har fler än 4 ensamma lediga dagar eller fler än 5 kvällar i rad (appen brukar ge högst 4)
+- högst 165 helgtimmar till vikarie (motorn når normalt det matematiska minimumet 160 timmar)
+- högst 3 % utanför hemgruppen
+- högst 2 pass mitt på dagen av cirka 1000 (motorn når normalt 0)
+- högst 2 gånger med kortare vila än 14 timmar mellan två pass (motorn når normalt 0)
+- ingen har fler än 4 ensamma lediga dagar eller fler än 5 kvällar i rad (motorn når normalt högst 4)
 - ingen har fler än 1 arbetsdag utöver det minsta som timmarna ryms i
-- ingen vecka över 52 timmar (appen brukar hålla alla ≤ 48 timmar)
+- ingen vecka över 50 timmar
 
 Scenariot med 8 veckor är dubbelt så stort och söker dubbelt så länge i testet.
 

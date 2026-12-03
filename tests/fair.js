@@ -9,12 +9,12 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),{execFileSync}=require('child_process');
 const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};
-const ITERS=+arg('iters',15e6),NSEED=+arg('seeds',2),WEIGHTS=JSON.parse(arg('weights','{}')),ONE=arg('one','');
+const ITERS=+arg('iters',1500000),STARTS=+arg('starts',2),NSEED=+arg('seeds',2),WEIGHTS=JSON.parse(arg('weights','{}')),ONE=arg('one','');
 
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const src=html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
 const tmp=path.join(os.tmpdir(),'fair-eng-'+process.pid+'.js');
-fs.writeFileSync(tmp,src+`\nmodule.exports={defaults,normalize,buildModel,computeAll,strictLaw,greedyFill,trySwap,finish,snapState,restoreState,analyze,W,get M(){return M},setRNG(r){RNG=r},mulberry32};`);
+fs.writeFileSync(tmp,src+`\nmodule.exports={defaults,normalize,buildModel,computeAll,solve,solveUnit,analyze,W,get M(){return M},setRNG(r){RNG=r},mulberry32};`);
 const E=require(tmp);fs.unlinkSync(tmp);Object.assign(E.W,WEIGHTS);
 
 const SETUPS={
@@ -25,13 +25,8 @@ const SETUPS={
 const GATE={'Arbetsdagar':1,'Kvällspass':2,'Helgpass':0,'Kvällspass på helgen':1,'Fredagskvällar':1,'Fredagskvällar före kort ledig helg':0,'Måndagsmorgnar':1,'Längsta arbetsperiod, dagar':1,'Längsta ledighet, dagar':1,'Ensamma lediga dagar':1};
 
 function run(key,seed){
-  const S=E.normalize(SETUPS[key].make());E.setRNG(E.mulberry32(seed));
-  E.buildModel(S);E.computeAll();E.greedyFill();
-  const T0=E.W.t0||60,T1=E.W.t1||.3;
-  for(let i=0;i<ITERS;i++)E.trySwap(T0*Math.pow(T1/T0,i/ITERS));
-  E.strictLaw();E.greedyFill();let tb=E.snapState();
-  for(let i=0;i<40000;i++){E.trySwap(.05);if(E.M.total<tb.total)tb=E.snapState();}
-  if(tb.total<E.M.total)E.restoreState(tb);E.finish();
+  const S=E.normalize(SETUPS[key].make());
+  E.solve(S,{seed,iters:ITERS,starts:STARTS});
   const A=E.analyze();
   return {key,seed,fair:A.fair.map(r=>({paper:r.paper,lo:r.lo,hi:r.hi,sum:r.sum,off:r.tot-r.same})),
     fScore:A.fairSummary.score,fOpt:`${A.fairSummary.optN}/${A.fairSummary.keyN}`,fMaxB:Math.round(A.fairSummary.maxAbsBurden*10)/10,
@@ -43,7 +38,7 @@ if(ONE){const [k,s]=ONE.split(':');console.log(JSON.stringify(run(k,+s)));proces
 const {spawn}=require('child_process');
 const seeds=Array.from({length:NSEED},(_,i)=>11+i*18),jobs=[];
 Object.keys(SETUPS).forEach(k=>seeds.forEach(s=>jobs.push(new Promise((res,rej)=>{let out='';
-  const c=spawn(process.execPath,[__filename,`--one=${k}:${s}`,`--iters=${ITERS}`,`--weights=${JSON.stringify(WEIGHTS)}`],{stdio:['ignore','pipe','inherit']});
+  const c=spawn(process.execPath,[__filename,`--one=${k}:${s}`,`--iters=${ITERS}`,`--starts=${STARTS}`,`--weights=${JSON.stringify(WEIGHTS)}`],{stdio:['ignore','pipe','inherit']});
   c.stdout.on('data',d=>out+=d);c.on('close',code=>code?rej(new Error(`${k}:${s} avslutades med ${code}`)):res(JSON.parse(out)));}))));
 Promise.all(jobs).then(rs=>{let bad=0;
   Object.keys(SETUPS).forEach(k=>{const R=rs.filter(r=>r.key===k);
