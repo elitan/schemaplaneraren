@@ -590,6 +590,11 @@ textarea.paste{width:100%;min-height:160px;border:1px solid var(--line-2);border
 .progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:60}
 .progress div{height:100%;width:0;background:var(--accent);transition:width .1s linear}
 
+/* PDF-panel */
+.prsum{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.prsum b{font-size:14px;font-weight:600;color:var(--ink)}
+.prsum span{color:var(--muted)}
+
 @media (max-width:720px){
   .brand{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:4px;align-items:center}
   .phead,.prow{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
@@ -615,6 +620,7 @@ textarea.paste{width:100%;min-height:160px;border:1px solid var(--line-2);border
     <div class="brand"><span class="mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 4l9 6.5"/><path d="M5.5 9v10.5h13V9"/><path d="M10 19.5v-5h4v5"/></svg></span><div class="bt"><h1 id="orgName">Schemaplaneraren</h1><span id="orgSub">Grundschema för vård och omsorg</span></div></div>
     <div class="tools">
       <button class="btn ghost icon" id="btnUndo" title="Ångra senaste ändringen" aria-label="Ångra"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg></button>
+      <button class="btn" id="btnPdf"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h5.5L13 6v7.5H4z"/><path d="M9.5 2.5V6H13"/><path d="M6.5 9.5h3M6.5 11.5h2"/></svg>Ladda ner PDF</button>
       <button class="btn" id="btnExcel"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Ladda ner Excel</button>
     </div>
   </header>
@@ -2481,6 +2487,249 @@ async function buildXlsxBytes(sheets){
   return xlsxBuildZip(files);
 }
 
+/* === src/export/pdf.js === */
+/* ---------- inbyggd PDF-skrivare (utan externa bibliotek) ----------
+   Genererar en giltig PDF 1.4 i A4 liggande (841.89 x 595.28 pt) med en vecka per sida
+   för en vald avdelning. Använder standardtypsnitten Helvetica / Helvetica-Bold med
+   WinAnsiEncoding så att svenska tecken (åäöÅÄÖ), tankstreck och mittpunkt fungerar överallt. */
+
+const PDF_WINANSI={
+  0x2013:0x96,0x2014:0x97,0x2022:0x95,0x2018:0x91,0x2019:0x92,
+  0x201C:0x93,0x201D:0x94,0x2026:0x85,0x20AC:0x80,0x0160:0x8A,
+  0x0161:0x9A,0x017D:0x8E,0x017E:0x9E,0x0152:0x8C,0x0153:0x9C,0x0178:0x9F,
+};
+
+function pdfEncodeStr(s){
+  let out='(';
+  const str=String(s??'');
+  for(let i=0;i<str.length;i++){
+    let code=str.charCodeAt(i);
+    let b=null;
+    if(code>=32&&code<=126)b=code;
+    else if(code>=160&&code<=255)b=code;
+    else if(PDF_WINANSI[code]!=null)b=PDF_WINANSI[code];
+    else{
+      const base=str[i].normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      const c2=base.charCodeAt(0);
+      b=(c2>=32&&c2<=126)?c2:63;
+    }
+    if(b===40||b===41||b===92)out+='\\'+String.fromCharCode(b);
+    else if(b<32||b>=127)out+='\\'+b.toString(8).padStart(3,'0');
+    else out+=String.fromCharCode(b);
+  }
+  return out+')';
+}
+
+function pdfTextWidth(s,fs,bold){
+  let w=0;
+  const str=String(s??'');
+  for(let i=0;i<str.length;i++){
+    const c=str[i];
+    if('iljtIfr.,:;!| '.includes(c))w+=0.28;
+    else if('mwMW'.includes(c))w+=0.82;
+    else if(c>='A'&&c<='Z'||'ÅÄÖÉÜ'.includes(c))w+=0.68;
+    else w+=0.54;
+  }
+  return w*fs*(bold?1.05:1);
+}
+
+function pdfTrunc(s,maxPt,fs,bold){
+  const str=String(s??'');
+  if(pdfTextWidth(str,fs,bold)<=maxPt)return str;
+  let lo=0,hi=str.length;
+  while(lo<hi){
+    const mid=(lo+hi+1)>>1;
+    if(pdfTextWidth(str.slice(0,mid)+'…',fs,bold)<=maxPt)lo=mid;else hi=mid-1;
+  }
+  return lo>0?str.slice(0,lo)+'…':'';
+}
+
+function pdfHexRgb(hex){
+  const h=String(hex||'#2f5d8a').replace('#','');
+  const n=parseInt(h.length===3?h.replace(/./g,c=>c+c):h,16)||0x2f5d8a;
+  return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];
+}
+
+function pdfNum(n){return Number(n).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1');}
+
+/* Bygger en komplett PDF-fil som Uint8Array från en lista sidor med ritkommandon (PDF content streams). */
+function assemblePdf(pageStreams,pageW,pageH){
+  const chunks=[];
+  let offset=0;
+  const enc=new TextEncoder();
+  const pushStr=s=>{const b=enc.encode(s);chunks.push(b);offset+=b.length;};
+  const pushBytes=b=>{chunks.push(b);offset+=b.length;};
+
+  // Header med binär kommentar enligt PDF-spec
+  pushBytes(new Uint8Array([0x25,0x50,0x44,0x46,0x2D,0x31,0x2E,0x34,0x0A,0x25,0xE2,0xE3,0xCF,0xD3,0x0A]));
+
+  const offsets=[0]; // index 1..N
+  const nPages=pageStreams.length;
+  const firstPageObj=5;
+  const kids=[];
+  for(let i=0;i<nPages;i++)kids.push(`${firstPageObj+i*2} 0 R`);
+
+  const addObj=body=>{offsets.push(offset);pushStr(`${offsets.length-1} 0 obj\n${body}\nendobj\n`);};
+
+  addObj('<< /Type /Catalog /Pages 2 0 R >>');
+  addObj(`<< /Type /Pages /Kids [ ${kids.join(' ')} ] /Count ${nPages} >>`);
+  addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+
+  const mb=`0 0 ${pdfNum(pageW)} ${pdfNum(pageH)}`;
+  for(let i=0;i<nPages;i++){
+    const pageId=firstPageObj+i*2;
+    const contentId=pageId+1;
+    addObj(`<< /Type /Page /Parent 2 0 R /MediaBox [ ${mb} ] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`);
+    const streamBytes=enc.encode(pageStreams[i]);
+    offsets.push(offset);
+    pushStr(`${contentId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+    pushBytes(streamBytes);
+    pushStr('\nendstream\nendobj\n');
+  }
+
+  const xrefPos=offset;
+  pushStr(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+  for(let i=1;i<offsets.length;i++)pushStr(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+  pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+
+  const out=new Uint8Array(offset);
+  let p=0;for(const c of chunks){out.set(c,p);p+=c.length;}
+  return out;
+}
+
+/* Ritar ett grundschema för en avdelning i A4 liggande, en vecka per sida. */
+function buildSchedulePdfBytes(spec){
+  const W=841.89,H=595.28,M=28,UW=W-2*M;
+  const accent=pdfHexRgb(spec.accent);
+  const INK=[0.027,0.063,0.075],INK2=[0.27,0.27,0.27],MUTED=[0.365,0.416,0.392],FAINT=[0.65,0.69,0.67];
+  const LINE=[0.878,0.902,0.882],LINE2=[0.804,0.835,0.812],SURF2=[0.957,0.965,0.957],WE_BG=[0.965,0.973,0.965];
+  const KINDS_C=[
+    {bg:[0.992,0.941,0.851],bar:[0.769,0.435,0.071]}, // Tidig/Dag
+    {bg:[0.890,0.945,0.925],bar:[0.184,0.490,0.435]}, // Mellan
+    {bg:[0.902,0.922,0.969],bar:[0.243,0.353,0.573]}, // Kväll
+  ];
+  const rgb=(c,op)=>`${pdfNum(c[0])} ${pdfNum(c[1])} ${pdfNum(c[2])} ${op}`;
+
+  // Kolumnbredder: Personal + 7 dagar + Timmar = UW (785.89 pt)
+  const nmW=152,hrW=52.89,dayW=(UW-nmW-hrW)/7;
+  const colX=[M,M+nmW];
+  for(let d=0;d<7;d++)colX.push(M+nmW+(d+1)*dayW);
+
+  const pages=spec.pages||[];
+  const streams=pages.map((pg,pi)=>{
+    const ops=[];
+    const fillRect=(x,yTop,w,h,c)=>ops.push(`${rgb(c,'rg')} ${pdfNum(x)} ${pdfNum(H-yTop-h)} ${pdfNum(w)} ${pdfNum(h)} re f`);
+    const hLine=(x1,x2,yTop,lw,c)=>ops.push(`${rgb(c,'RG')} ${pdfNum(lw)} w ${pdfNum(x1)} ${pdfNum(H-yTop)} m ${pdfNum(x2)} ${pdfNum(H-yTop)} l S`);
+    const text=(str,x,yBase,fs,bold,c,align)=>{
+      let tx=x;
+      if(align==='center')tx=x-pdfTextWidth(str,fs,bold)/2;
+      else if(align==='right')tx=x-pdfTextWidth(str,fs,bold);
+      ops.push(`BT ${rgb(c,'rg')} /${bold?'F2':'F1'} ${pdfNum(fs)} Tf ${pdfNum(tx)} ${pdfNum(H-yBase)} Td ${pdfEncodeStr(str)} Tj ET`);
+    };
+
+    // Sidhuvud
+    let y=M;
+    text(pdfTrunc(spec.unitName,UW-150,15,true),M,y+13,15,true,INK,'left');
+    text(pdfTrunc(`${spec.orgTitle} · Grundschema · Arbetsdag ${spec.dayStart}–${spec.dayEnd}`,UW-150,9,false),M,y+25,9,false,MUTED,'left');
+    text(`Vecka ${pg.weekNum} av ${spec.totalWeeks}`,W-M,y+15,13,true,accent,'right');
+    y+=32;
+    hLine(M,W-M,y,1.2,INK);
+    y+=5;
+
+    // Räkna rader för dynamisk radhöjd så varje vecka garanterat ryms på en A4-sida
+    const footerH=22,theadH=18;
+    const availH=(H-M-footerH)-(y+theadH);
+    const numGroups=pg.groups.length;
+    const staffCount=pg.groups.reduce((n,g)=>n+Math.max(1,g.rows.length),0);
+    const ghH=Math.min(15.5,Math.max(11,availH/(staffCount+numGroups)*0.82));
+    const rowH=Math.min(22,Math.max(10.5,(availH-numGroups*ghH)/Math.max(1,staffCount)));
+    const fs=rowH>=18?9.4:rowH>=15?8.6:rowH>=12.5?7.9:7.1;
+    const subFs=Math.max(6.0,fs-1.6);
+
+    // Tabellhuvud
+    for(let d=5;d<7;d++)fillRect(colX[1+d],y,dayW,theadH,WE_BG);
+    text('Personal',M+4,y+12.5,9,true,INK2,'left');
+    for(let d=0;d<7;d++)text(spec.dayNames[d],colX[1+d]+dayW/2,y+12.5,9,true,INK2,'center');
+    text('Timmar',W-M-4,y+12.5,9,true,INK2,'right');
+    y+=theadH;
+    hLine(M,W-M,y,0.8,LINE2);
+
+    // Grupper och personalrader
+    pg.groups.forEach(gr=>{
+      fillRect(M,y,UW,ghH,SURF2);
+      hLine(M,W-M,y,0.5,LINE2);
+      const gTitle=`${gr.name}`;
+      const gCnt=` · ${gr.rows.length} ${gr.rows.length===1?'person':'personer'}`;
+      const gfs=Math.min(9,fs+0.2);
+      const gy=y+ghH*0.7;
+      text(gTitle,M+5,gy,gfs,true,INK2,'left');
+      text(gCnt,M+5+pdfTextWidth(gTitle,gfs,true),gy,gfs,false,MUTED,'left');
+      y+=ghH;
+      hLine(M,W-M,y,0.5,LINE2);
+
+      if(!gr.rows.length){
+        text(`Ingen personal i ${gr.name}.`,M+5,y+rowH*0.68,fs,false,MUTED,'left');
+        y+=rowH;
+        hLine(M,W-M,y,0.4,LINE);
+        return;
+      }
+
+      gr.rows.forEach(r=>{
+        for(let d=5;d<7;d++)fillRect(colX[1+d],y,dayW,rowH,WE_BG);
+        const pctStr=`${r.pct} %`;
+        const pctW=pdfTextWidth(pctStr,subFs,false)+6;
+        const nmStr=pdfTrunc(r.name,nmW-pctW-8,fs,true);
+        const baseY=y+rowH/2+fs*0.34;
+        text(nmStr,M+4,baseY,fs,true,INK,'left');
+        text(pctStr,M+nmW-6,baseY,subFs,false,MUTED,'right');
+
+        for(let d=0;d<7;d++){
+          const c=r.cells[d];
+          const cx=colX[1+d];
+          if(c){
+            const kc=KINDS_C[c.kind]||KINDS_C[0];
+            const padX=2,padY=Math.min(1.8,rowH*0.1);
+            const bx=cx+padX,by=y+padY,bw=dayW-padX*2,bh=rowH-padY*2;
+            fillRect(bx,by,bw,bh,kc.bg);
+            fillRect(bx,by,2.2,bh,kc.bar);
+            if(c.away&&rowH>=15.5){
+              text(c.range,cx+dayW/2+1,y+rowH*0.46,fs-0.4,true,INK,'center');
+              text(pdfTrunc('i '+c.away,bw-5,subFs-0.3,false),cx+dayW/2+1,y+rowH*0.82,subFs-0.3,false,INK2,'center');
+            }else{
+              const lbl=c.away?`${c.range} (${c.away})`:c.range;
+              text(pdfTrunc(lbl,bw-5,fs-0.2,true),cx+dayW/2+1,baseY,fs-0.2,true,INK,'center');
+            }
+          }else{
+            text('–',cx+dayW/2,baseY,fs,false,FAINT,'center');
+          }
+        }
+        text(r.hours,W-M-4,baseY,fs-0.2,false,INK2,'right');
+        y+=rowH;
+        hLine(M,W-M,y,0.4,LINE);
+      });
+    });
+
+    // Sidfot
+    const fy=H-M-12;
+    hLine(M,W-M,fy-6,0.5,LINE);
+    let lx=M;
+    spec.kindNames.forEach((kn,k)=>{
+      const kc=KINDS_C[k]||KINDS_C[0];
+      fillRect(lx,fy-1,9,7.5,kc.bg);
+      fillRect(lx,fy-1,2.2,7.5,kc.bar);
+      text(kn,lx+12,fy+5.5,8,false,MUTED,'left');
+      lx+=12+pdfTextWidth(kn,8,false)+14;
+    });
+    text('– Ledig',lx,fy+5.5,8,false,MUTED,'left');
+    text(`Sida ${pi+1} av ${pages.length}`,W-M,fy+5.5,8,false,MUTED,'right');
+
+    return ops.join('\n');
+  });
+
+  return assemblePdf(streams,W,H);
+}
+
 /* === src/ui/app.js === */
 /* ================= Gränssnitt ================= */
 const LS_KEY='schemaplaneraren-v8',OLD_KEYS=['schemaplaneraren-v7'];
@@ -2498,7 +2747,7 @@ const ICON_PLUS='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" str
 
 // welcome är 'start' första gången appen öppnas, 'guide' medan verksamheten läggs upp och tomt annars
 let welcome='',guide=null,resetArm=false;
-let cvG=null,cvW='weekday',fairCohort='all',fairSort='name',fairSortDir=1,fairMe=-1,fairQuery='',fairDetailsOpen=false;   // bemanningskurva & rättvisevy
+let cvG=null,cvW='weekday',fairCohort='all',fairSort='name',fairSortDir=1,fairMe=-1,fairQuery='',fairDetailsOpen=false,printUnit=0,printGroup=-1,printScope='all';   // bemanningskurva, rättvisevy & utskrift
 let S=load(),A=null,busy=false,runId=0,tab='schema',mode='vecka',week=0,moved=new Set(),hist=[],todoOpen=false,statusItems=[],rulesOpen=false,popCtx=null,sheet=null,toastT=0,delArm=null;
 const $=s=>document.querySelector(s);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -2881,7 +3130,7 @@ function renderSchema(){
   if(empty){v.innerHTML='';return;}
   v.innerHTML=!M.P||mode==='vecka'?weekTable():mode==='period'?periodView():fairnessView();
 }
-function addButtons(gid){return `<span class="addrow"><button class="btn ghost" data-add="${gid}">+ Lägg till person</button><button class="btn ghost" data-paste="${gid}">Klistra in från Excel</button></span>`;}
+function addButtons(gid){return `<span class="addrow"><button class="btn ghost" data-add="${gid}">+ Lägg till person</button></span>`;}
 function weekTable(){
   const m=M,a=A,days=m.days.filter(d=>d.w===week),cols=days.length+2;
   let h=`<div class="tw"><table class="wt"><thead><tr><th class="nmc">Personal</th>${days.map(dy=>`<th class="${dy.we?'we':''}"><button class="dayh" data-day="${dy.d}" data-g="-1" title="Se hur ${DOWL[dy.dow].toLowerCase()} är bemannad i alla grupper">${DOWS[dy.dow]}</button></th>`).join('')}<th class="hc">Timmar</th></tr></thead><tbody>`;
@@ -3553,39 +3802,10 @@ function parsePaste(text,groups){
     rows.push({name,pct:p===null?100:p,gid,note:p===null?'Tjänstgöringsgrad saknas, blir 100 %':''});});
   return rows;
 }
-function openPaste(gid){
-  if(!allGroups().some(g=>g.id===gid))gid=allGroups()[0].id;
-  sheet={kind:'paste',gid};
-  showSheet(`<div class="shtop"><h2>Klistra in personal</h2><button class="btn ghost" id="shClose">Stäng</button></div>
-    <div class="form"><div class="frow"><label for="pasteGroup">Till grupp</label><select id="pasteGroup">${groupOptions(gid)}</select></div></div>
-    <div class="sec"><p>Markera namn och tjänstgöringsgrad i Excel, kopiera och klistra in här. En person per rad.</p>
-    <textarea class="paste" id="pasteArea" placeholder="Anna Larsson&#9;100&#10;Bertil Karlsson&#9;75" aria-label="Klistra in personal"></textarea></div>
-    <div class="sec" id="pastePrev"><p class="small muted">Förhandsvisningen visas här.</p></div>
-    <div class="sec" style="flex-direction:row;gap:8px;flex-wrap:wrap"><button class="btn primary" id="pasteReplace" disabled>Ersätt gruppen</button><button class="btn" id="pasteAdd" disabled>Lägg till</button></div>
-    <p class="small muted">Arbetshelger fördelas jämnt och kan ändras efteråt. Inget ändras förrän du klickar.</p>`);
-  setTimeout(()=>{const t=$('#pasteArea');t&&t.focus();},50);
-}
-function updatePastePreview(){
-  const rows=parsePaste($('#pasteArea').value);sheet.rows=rows;
-  const cur=S.staff.filter(x=>x.group===sheet.gid).length,gl=groupLabel(sheet.gid);
-  $('#pasteReplace').disabled=!rows.length;$('#pasteAdd').disabled=!rows.length;
-  $('#pasteReplace').textContent=rows.length?`Ersätt de ${cur} i ${gl} med dessa ${rows.length}`:'Ersätt gruppen';
-  $('#pasteAdd').textContent=rows.length?`Lägg till ${rows.length}`:'Lägg till';
-  $('#pastePrev').innerHTML=rows.length?`<h3>${rows.length} personer hittades</h3><table class="prev"><thead><tr><th>Namn</th><th>Tjänstgöring</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}${r.note?`<br><span class="warnt">${esc(r.note)}</span>`:''}</td><td>${r.pct} %</td></tr>`).join('')}</tbody></table>`
-    :'<p class="small muted">Inga namn hittades ännu. Klistra in en person per rad.</p>';
-}
 // Ny person hamnar i det helglag i gruppen som har minst personal.
 function newPerson(gid,name,pct){
   const n=[0,1].map(k=>S.staff.filter(x=>x.group===gid&&wgIndex(x)===k).length);
   return {id:newId(),name,group:gid,pct,wg:WG[n[0]<=n[1]?0:1],earliest:null,latest:null,maxLen:null};}
-function applyPaste(replace){
-  const gid=sheet.gid,rows=sheet.rows||[];if(!rows.length)return;
-  edit(()=>{
-    if(replace){const gone=S.staff.filter(x=>x.group===gid).map(x=>x.id);gone.forEach(id=>{delete S.locks[id];if(S.schedule)delete S.schedule[id];});S.staff=S.staff.filter(x=>x.group!==gid);}
-    rows.forEach(r=>S.staff.push(newPerson(gid,r.name,r.pct)));
-  });
-  closeSheet();toast(`${rows.length} personer ${replace?'inlagda':'tillagda'} i ${groupLabel(gid)}`);
-}
 function addPerson(gid){const x=newPerson(gid,'Ny person',100);
   if(!edit(()=>{S.staff.push(x);}))return;
   const p=M.staff.findIndex(y=>y.id===x.id);if(p<0)return;openPerson(p);
@@ -3769,6 +3989,84 @@ async function exportExcel(){
   btn.disabled=false;
 }
 
+/* ---------- PDF-export (en avdelning i taget, A4 liggande, en vecka per sida) ---------- */
+function unitGroups(ui){return M.G.map((G,g)=>({G,g})).filter(x=>x.G.unit===ui);}
+function unitStaffCount(ui){return M.staff.reduce((n,_,p)=>n+(M.unit[p]===ui?1:0),0);}
+function buildPdfSpec(ui,scope,gi){
+  const m=M,a=A,st=S.settings,u=m.U[ui];if(!u)return null;
+  const allGs=unitGroups(ui);
+  const oneG=gi>=0?allGs.find(x=>x.g===gi):null;
+  const gs=oneG?[oneG]:allGs;
+  const weeks=scope==='week'?[Math.max(0,Math.min(week,m.WK-1))]:[...Array(m.WK).keys()];
+  return {
+    orgTitle:orgTitle(),unitName:oneG?`${u.name} · ${oneG.G.name}`:u.name,accent:st.accent,
+    dayStart:st.day.start,dayEnd:st.day.end,totalWeeks:m.WK,
+    dayNames:DOWL,kindNames:KINDS.map(k=>k.name),
+    pages:weeks.map(w=>{
+      const days=m.days.filter(d=>d.w===w);
+      return {
+        weekNum:w+1,
+        groups:gs.map(({G,g})=>({
+          name:G.name,
+          rows:staffIdx(g).map(p=>{
+            const x=m.staff[p],s=a.persons[p];
+            return {
+              name:x.name,pct:x.pct,hours:fmtDur(s.weeks[w]||0)+' h',
+              cells:days.map(dy=>{
+                const v=m.row[p][dy.d];
+                return v>=0?{kind:m.sh.kind[v],range:range(v),away:awayLabel(p,dy.d)}:null;
+              }),
+            };
+          }),
+        })),
+      };
+    }),
+  };
+}
+function openPdf(){
+  if(busy||!M||!M.P){toast('Lägg in personal och skapa ett schema först.');return;}
+  if(printUnit<0||printUnit>=M.U.length){printUnit=Math.max(0,M.U.findIndex((_,ui)=>unitStaffCount(ui)>0));printGroup=-1;}
+  if(printGroup>=0&&!unitGroups(printUnit).some(x=>x.g===printGroup))printGroup=-1;
+  sheet={kind:'pdf'};
+  renderPdfSheet();
+}
+function renderPdfSheet(){
+  const u=M.U[printUnit]||M.U[0];
+  const allGs=unitGroups(printUnit);
+  const oneG=printGroup>=0?allGs.find(x=>x.g===printGroup):null;
+  const gs=oneG?[oneG]:allGs;
+  const cnt=gs.reduce((n,x)=>n+staffIdx(x.g).length,0);
+  const pages=printScope==='week'?1:M.WK;
+  const uOpts=M.U.map((x,ui)=>{const c=unitStaffCount(ui);return `<option value="${ui}"${ui===printUnit?' selected':''}>${esc(x.name)} (${c} ${c===1?'person':'personer'})</option>`;}).join('');
+  const gRow=allGs.length>1?`<div class="frow"><label for="prGroup">Grupp</label><select id="prGroup"><option value="-1"${printGroup<0?' selected':''}>Alla grupper (${unitStaffCount(printUnit)} pers)</option>${allGs.map(({G,g})=>{const c=staffIdx(g).length;return `<option value="${g}"${g===printGroup?' selected':''}>${esc(G.name)} (${c} ${c===1?'person':'personer'})</option>`;}).join('')}</select></div>`:'';
+  showSheet(`<div class="shtop"><h2>Ladda ner PDF</h2><button class="btn ghost" id="shClose">Stäng</button></div>
+    <p class="small muted">Skapar en PDF i <b>A4 liggande</b> med en vecka per sida för vald avdelning eller grupp.</p>
+    <div class="form">
+      <div class="frow"><label for="prUnit">Avdelning</label><select id="prUnit">${uOpts}</select></div>
+      ${gRow}
+      <div class="frow wrap"><label>Veckor</label><div class="seg sm" role="group" aria-label="Veckor">
+        <button data-prscope="all" aria-pressed="${printScope==='all'}">Alla veckor (${M.WK} sidor)</button>
+        <button data-prscope="week" aria-pressed="${printScope==='week'}">Vecka ${week+1} (1 sida)</button>
+      </div></div>
+    </div>
+    <div class="prsum">
+      <b>${esc(oneG?`${u.name} · ${oneG.G.name}`:u.name)}</b>
+      <span>${esc(gs.map(x=>x.G.name).join(', '))} · ${cnt} ${cnt===1?'person':'personer'}</span>
+      <span>${pages} ${pages===1?'sida':'sidor'} · A4 liggande · en vecka per sida</span>
+    </div>
+    <div class="sec"><button class="btn primary" id="prGo"${cnt?'':' disabled'}>Ladda ner PDF</button></div>`);
+}
+function downloadPdf(ui,scope,gi){
+  if(busy||!M||!M.P)return;
+  const spec=buildPdfSpec(ui,scope,gi);if(!spec)return;
+  try{
+    const bytes=buildSchedulePdfBytes(spec);
+    const wkSuffix=scope==='week'?` vecka ${week+1}`:` ${M.WK} veckor`;
+    const fn=`${fileSafe(orgTitle())} – ${fileSafe(spec.unitName)} – grundschema${wkSuffix}.pdf`;
+    saveFile(fn,new Blob([bytes],{type:'application/pdf'}),'PDF-filen laddas ner.');
+  }catch(e){console.error(e);toast('PDF-filen kunde inte skapas. Försök igen.');}
+}
+
 /* ---------- toast ---------- */
 function toast(t,withUndo){const el=$('#toast');clearTimeout(toastT);
   el.innerHTML=`<span>${esc(t)}</span>${withUndo&&hist.length?'<button id="toastUndo">Ångra</button>':''}`;el.hidden=false;
@@ -3781,6 +4079,7 @@ $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button[data
 $('#wPrev').onclick=()=>{week=Math.max(0,week-1);renderSchema();};
 $('#wNext').onclick=()=>{week=Math.min(M.WK-1,week+1);renderSchema();};
 $('#mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b&&b.dataset.tab!==tab)setTab(b.dataset.tab);});
+$('#btnPdf').onclick=openPdf;
 $('#btnExcel').onclick=exportExcel;
 $('#btnUndo').onclick=undo;
 $('#toast').addEventListener('click',e=>{if(e.target.id==='toastUndo'){$('#toast').hidden=true;undo();}});
@@ -3798,7 +4097,6 @@ $('#schemaView').addEventListener('click',e=>{if(busy)return;
   if(e.target.closest('[data-fmeclear]')){fairMe=-1;renderSchema();return;}
   const fmo=e.target.closest('#fairMeOpen');if(fmo){closePop();openPerson(+fmo.dataset.p);return;}
   const fd=e.target.closest('.fdot[data-p],.frbar[data-p]');if(fd){closePop();openPerson(+fd.dataset.p);return;}
-  const pb=e.target.closest('[data-paste]');if(pb){closePop();openPaste(pb.dataset.paste);return;}
   const ab=e.target.closest('[data-add]');if(ab){closePop();addPerson(ab.dataset.add);return;}
   const who=e.target.closest('.who');if(who){closePop();openPerson(+who.dataset.p);return;}
   const day=e.target.closest('[data-day]');if(day){closePop();openDay(+day.dataset.day,+day.dataset.g);return;}
@@ -3827,13 +4125,13 @@ $('#sheet').addEventListener('click',e=>{
     delArm=null;const x=S.staff.find(y=>y.id===id);closeSheet();
     edit(()=>{S.staff=S.staff.filter(y=>y.id!==id);delete S.locks[id];if(S.schedule)delete S.schedule[id];});
     toast(`${x?x.name:'Personen'} är borttagen`,true);return;}
-  if(e.target.closest('#pasteReplace'))applyPaste(true);
-  if(e.target.closest('#pasteAdd'))applyPaste(false);
+  const prS=e.target.closest('[data-prscope]');if(prS&&sheet&&sheet.kind==='pdf'){printScope=prS.dataset.prscope;renderPdfSheet();return;}
+  if(e.target.closest('#prGo')&&sheet&&sheet.kind==='pdf'){downloadPdf(printUnit,printScope,printGroup);return;}
 });
-$('#sheet').addEventListener('input',e=>{if(e.target.id==='pasteArea')updatePastePreview();});
 $('#sheet').addEventListener('change',e=>{
   const el=e.target;
-  if(el.id==='pasteGroup'&&sheet&&sheet.kind==='paste'){sheet.gid=el.value;updatePastePreview();return;}
+  if(el.id==='prUnit'&&sheet&&sheet.kind==='pdf'){printUnit=+el.value;printGroup=-1;renderPdfSheet();return;}
+  if(el.id==='prGroup'&&sheet&&sheet.kind==='pdf'){printGroup=+el.value;renderPdfSheet();return;}
   const id=el.dataset.id,k=el.dataset.k;if(!id||!k)return;
   const x=S.staff.find(s=>s.id===id);if(!x)return;
   if(k==='name'){const v=el.value.replace(/\s+/g,' ').trim().slice(0,60);if(!v){el.value=x.name;toast('Namnet kan inte vara tomt.');return;}

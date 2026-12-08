@@ -28,7 +28,7 @@ Första gången visas en välkomstsida med tre val:
 Allt sker i en vy, schemat, som visas per grupp.
 
 1. **Schemat:** varje pass visas med sin tid och en stapel på arbetsdagens tidslinje, så att tidiga pass ligger till vänster och kvällspass till höger.
-1. **Personal:** under varje grupp finns "+ Lägg till person" och "Klistra in från Excel".
+1. **Personal:** under varje grupp finns "+ Lägg till person".
 2. **Klicka på ett namn** för att öppna personens sida.
    - Pil upp och ner, eller knapparna ↑ ↓, byter till personen ovanför eller under. Personen markeras i schemat bakom, och raden centreras.
    - Överst syns timmar, hela perioden, det som är värt att titta på och återhämtning.
@@ -39,8 +39,9 @@ Allt sker i en vy, schemat, som visas per grupp.
    - Du kan välja start och slut, sätta ledigt eller flytta passet till en annan grupp.
    - Det du ändrar låses, och resten anpassas med så få flyttar som möjligt.
 5. **Uppdatera schemat:** när personal eller inställningar ändras visas en knapp. Schemat läggs aldrig om i smyg.
-6. **Ladda ner Excel:** en .xlsx med en flik per vecka, en summering och reglerna.
-7. **Inställningar**, se nästa avsnitt.
+6. **Ladda ner PDF:** en PDF i A4 liggande för en avdelning i taget, med en vecka per sida.
+7. **Ladda ner Excel:** en .xlsx med en flik per vecka, en summering och reglerna.
+8. **Inställningar**, se nästa avsnitt.
 
 Ångra finns för allt (knappen i toppen eller Cmd+Z), men bara tills sidan laddas om.
 
@@ -120,6 +121,7 @@ Prioritetsnivåerna i `W`:
   - `src/head.html`, `src/styles.css`, `src/markup.html`: HTML-skal och CSS.
   - `src/engine/{constants,model,fairness,dp,search,timing,solver}.js`: den avdelningsvisa 3-fasmotorn och den enade rättviseanalysen.
   - `src/export/xlsx.js`: inbyggd OOXML-skrivare (`.xlsx` utan externa bibliotek, med `CompressionStream('deflate-raw')` och CSV-reserv).
+  - `src/export/pdf.js`: inbyggd PDF-skrivare (`.pdf` i A4 liggande utan externa bibliotek, en vecka per sida för vald avdelning).
   - `src/ui/app.js`: gränssnittet, Web Worker-orkestrering och lokal lagring.
 - `scripts/build.js`: sätter ihop `src/` till en fristående `index.html` utan externa beroenden (`node scripts/build.js`, eller `--check` i CI).
 - `index.html`: den färdigbyggda, fristående appen (med motorn i `<script id="engine">`).

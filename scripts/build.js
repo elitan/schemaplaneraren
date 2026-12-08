@@ -24,6 +24,7 @@ const ENGINE_FILES = [
 
 const UI_FILES = [
   'src/export/xlsx.js',
+  'src/export/pdf.js',
   'src/ui/app.js',
 ];
 

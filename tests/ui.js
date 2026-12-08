@@ -135,10 +135,15 @@ function expect(cond,msg){if(!cond)throw new Error(msg);}
       await js('document.querySelector("[data-cvw=weekend]").click()');
       expect(await js('cvW==="weekend"&&document.querySelector("[data-cvw=weekend]").getAttribute("aria-current")==="true"'),'helgkurvan visas inte');
       await js('document.querySelector("#mainNav [data-tab=schema]").click()');});
-    await step('Klistra in från Excel visar förhandsvisning',async()=>{
-      await js('document.querySelector("[data-paste]").click()');
-      await js('const t=document.getElementById("pasteArea");t.value="Test Testsson\\t75\\nPer Persson\\t50%";t.dispatchEvent(new Event("input",{bubbles:true}))');
-      expect(/2 personer hittades/.test(await js('document.getElementById("pastePrev").innerText')),'förhandsvisningen stämmer inte');
+    await step('Klistra in från Excel är borttagen och Ladda ner PDF skapar giltig A4-liggande PDF',async()=>{
+      expect(await js('!document.querySelector("[data-paste]")'),'knappen Klistra in från Excel finns kvar');
+      await js('document.getElementById("btnPdf").click()');
+      const pt=await js('document.getElementById("sheet").innerText');
+      expect(pt.includes('Ladda ner PDF')&&pt.includes('A4 liggande'),'PDF-panelen saknar innehåll');
+      expect(await js('document.querySelectorAll("#prUnit option").length===M.U.length'),'avdelningar saknas i PDF-valet');
+      expect(await js('document.querySelectorAll("#prGroup option").length===unitGroups(0).length+1'),'grupper saknas i PDF-valet');
+      const p=await js('(()=>{const b=buildSchedulePdfBytes(buildPdfSpec(0,"all",-1));const b1=buildSchedulePdfBytes(buildPdfSpec(0,"all",0));const s=new TextDecoder("latin1").decode(b);return {len:b.length,len1:b1.length,hdr:s.startsWith("%PDF-1.4"),eof:s.trimEnd().endsWith("%%EOF"),mb:s.includes("MediaBox [ 0 0 841.89 595.28 ]"),cnt:(s.match(/\\/Type \\/Page\\b/g)||[]).length,want:M.WK};})()');
+      expect(p.hdr&&p.eof&&p.mb&&p.len>3000&&p.len1>1500&&p.len1<p.len&&p.cnt===p.want,`ogiltig PDF (${p.len} B, grupp=${p.len1} B, hdr=${p.hdr}, eof=${p.eof}, mb=${p.mb}, sidor=${p.cnt}/${p.want})`);
       await js('document.getElementById("shClose").click()');});
     await step('Excel-underlaget har en rad per person och inbyggd .xlsx-export skapar giltig ZIP',async()=>{
       expect(await js('buildCSV().split("\\r\\n").length===M.P+1'),'fel antal rader i CSV');
