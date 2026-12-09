@@ -79,3 +79,5 @@ async function buildXlsxBytes(sheets){
   sheets.forEach((s,i)=>files.push([`xl/worksheets/sheet${i+1}.xml`,xlsxSheetXml(s.aoa,s.cols,s.pctCols)]));
   return xlsxBuildZip(files);
 }
+
+export { buildXlsxBytes };

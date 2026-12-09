@@ -1,6 +1,12 @@
 /* ================= Huvudorkestrering: Avdelningsvis 3-faslösare =================
    Löser en avdelning i taget (eller per grupp vid lend==='aldrig'), både för ny läggning
    och för snabb lokal anpassning (adjust) som lämnar övriga avdelningar helt orörda. */
+import { normalize } from './constants.js';
+import { M, buildModel, warmStart, tokenOfShift } from './model.js';
+import { evalPerson, computeCohortTargets, evalBurden } from './fairness.js';
+import { runPhase1DP } from './dp.js';
+import { createUnitContext, runPhase2Search } from './search.js';
+import { assignExactTimingsForUnit, polishFairnessUnit } from './timing.js';
 
 function unitQualityScore(m,uPersons,uGroups){
   let hard=0,wdGap=0,weGap=0,hrsMiss=0,quick=0,midN=0,singles=0,away=0,friOff=0;
@@ -117,3 +123,5 @@ function solve(S,opts){
 
 /* Bakåtkompatibel hjälpmetod som uppdaterar M.total efter warmStart(). */
 function computeAll(){if(!M)return;M.total=0;for(let ui=0;ui<M.U.length;ui++){const ps=[];for(let p=0;p<M.P;p++)if(M.unit[p]===ui)ps.push(p);M.total+=unitQualityScore(M,ps,M.U[ui].groups).score;}}
+
+export { unitQualityScore, solveUnit, solve, computeAll };

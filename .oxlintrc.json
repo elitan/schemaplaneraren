@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn"],
+  "rules": {
+    "no-unused-vars": "warn",
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
+    "unicorn/no-null": "off",
+    "unicorn/prefer-spread": "off",
+    "unicorn/no-array-reduce": "off",
+    "unicorn/no-array-for-each": "off"
+  },
+  "ignorePatterns": ["src/engine/**", "src/export/**", "dist/**"]
+}

@@ -11,7 +11,12 @@
    kommer från inställningarna. Scenarierna prövar demodatan, andra upplägg och andra regler,
    plus slumpade konfigurationer som stresstest. */
 'use strict';
-const fs=require('fs'),path=require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as E from '../src/engine/index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const args=process.argv.slice(2);
 const QUICK=args.includes('--quick');
@@ -24,17 +29,7 @@ const WEIGHTS=JSON.parse((args.find(a=>a.startsWith('--weights='))||'--weights={
 const STARTS=+((args.find(a=>a.startsWith('--starts='))||'').slice(9))||1;   // flera försök per avdelning, det bästa behålls
 const OUT=(args.find(a=>a.startsWith('--out='))||'').slice(6)||path.join(__dirname,'results.json');
 
-/* ---------- ladda motorn ur index.html ---------- */
-const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-const m=html.match(/<script id="engine">([\s\S]*?)<\/script>/);
-if(!m){console.error('Hittar inte <script id="engine"> i index.html');process.exit(2);}
-// Motorn skrivs till en tillfällig modul och laddas med require. Det är mycket snabbare än vm-sandlådan.
-const os=require('os');
-const tmp=path.join(os.tmpdir(),'schemaplaneraren-engine-'+process.pid+'.js');
-fs.writeFileSync(tmp,m[1]+`
-module.exports={defaults,blank,normalize,buildModel,computeAll,solve,solveUnit,warmStart,extract,analyze,parseCode,hm,curveAt,W,WG,DEFAULT_CURVE,DAILY_REST,WEEKLY_REST,BLOCK_WEEKS,
-  get M(){return M},setRNG(r){RNG=r},mulberry32};`);
-const E=require(tmp);fs.unlinkSync(tmp);
+/* ---------- ladda motorn direkt som ES-modul ---------- */
 Object.assign(E.W,WEIGHTS);
 
 /* ---------- körning ---------- */

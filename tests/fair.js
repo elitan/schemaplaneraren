@@ -6,16 +6,15 @@
          node tests/fair.js --weights='{"fairFri":300}'  (prova andra vikter utan att ändra index.html)
    För varje mått skrivs lägsta–högsta värde per person och, inom parentes, hur många som inte har det vanligaste värdet.
    Avslutas med felkod 1 om demot hamnar över gränserna i GATE, så att en ändring som ökar skillnaderna upptäcks. */
-'use strict';
-const fs=require('fs'),path=require('path'),os=require('os'),{execFileSync}=require('child_process');
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as E from '../src/engine/index.js';
+
+const __filename = fileURLToPath(import.meta.url);
 const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};
 const ITERS=+arg('iters',1500000),STARTS=+arg('starts',2),NSEED=+arg('seeds',2),WEIGHTS=JSON.parse(arg('weights','{}')),ONE=arg('one','');
 
-const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-const src=html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
-const tmp=path.join(os.tmpdir(),'fair-eng-'+process.pid+'.js');
-fs.writeFileSync(tmp,src+`\nmodule.exports={defaults,normalize,buildModel,computeAll,solve,solveUnit,analyze,W,get M(){return M},setRNG(r){RNG=r},mulberry32};`);
-const E=require(tmp);fs.unlinkSync(tmp);Object.assign(E.W,WEIGHTS);
+Object.assign(E.W,WEIGHTS);
 
 const SETUPS={
   demo:{name:'Demot (8,5 h pass, tre dagars långledighet)',make:()=>E.defaults()},
@@ -35,7 +34,6 @@ function run(key,seed){
 }
 // Ett barn per körning, så att alla kärnor används.
 if(ONE){const [k,s]=ONE.split(':');console.log(JSON.stringify(run(k,+s)));process.exit(0);}
-const {spawn}=require('child_process');
 const seeds=Array.from({length:NSEED},(_,i)=>11+i*18),jobs=[];
 Object.keys(SETUPS).forEach(k=>seeds.forEach(s=>jobs.push(new Promise((res,rej)=>{let out='';
   const c=spawn(process.execPath,[__filename,`--one=${k}:${s}`,`--iters=${ITERS}`,`--starts=${STARTS}`,`--weights=${JSON.stringify(WEIGHTS)}`],{stdio:['ignore','pipe','inherit']});

@@ -239,3 +239,5 @@ function buildSchedulePdfBytes(spec){
 
   return assemblePdf(streams,W,H);
 }
+
+export { buildSchedulePdfBytes };

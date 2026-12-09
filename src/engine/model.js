@@ -1,5 +1,11 @@
 /* ================= Modellbygge, passrum och hjälpare ================= */
+import {
+  W,BLOCK_WEEKS,LO_LENS,balanceLongOff,hm,parseCode,codeOf,breakFor,kindOf,
+  DAILY_REST,WEEKLY_REST,LATE,lateMin,EDGE_TOL,wgIndex,loDays,curveAt,RULES
+} from './constants.js';
+
 let M=null, RNG=Math.random;
+function setRNG(r){RNG=r;}
 
 function buildModel(S){
   const st=S.settings,r=st.rules;
@@ -154,3 +160,5 @@ function unitNeedsMid(m,uPersons,uGroups){
   }
   return false;
 }
+
+export { M, RNG, setRNG, buildModel, setRaw, covAdd, fitV, warmStart, extract, scaleIters, tokenOfShift, unitNeedsMid };

@@ -1,5 +1,11 @@
 /* ================= Enad regel- och rättviseutvärdering (Single Source of Truth) =================
    Samma stats- och belastningsformel används av motorn, balanspoleringen, analysen och UI. */
+import {
+  BLOCK_WEEKS,EDGE_TOL,DAILY_REST,WEEKLY_REST,QUICK_REST,EVE_ROW,WEEK_MAX,
+  LATE,h1,fmtHM,fmtDur,fmtH,loPat,wgIndex,DOW,W
+} from './constants.js';
+import { M } from './model.js';
+
 function I(sev,d,text,extra){return Object.assign({sev,d,text},extra||{})}
 
 /* En genomgång av personens faktiska rad (med exakta pass i M.row[p]). */
@@ -300,3 +306,5 @@ function fairStatsFor(pool,row,mixedPct){
   const buckets=[...bMap.entries()].sort((a,b)=>a[0]-b[0]).map(([v,list])=>({v,list}));
   return {n,lo,hi,sum,avg,opt,optLabel,optNote,buckets,sub};
 }
+
+export { I, evalPerson, computeCohortTargets, evalBurden, analyze, fairStatsFor };

@@ -2,6 +2,8 @@
    Förfinar skelettet {0:LEDIG, 1:DAG/TIDIG, 2:KVÄLL, 3:MELLAN} + grupp inom en enskild
    avdelning (eller grupp vid lend==='aldrig'). Använder 15 rena vikter, temperaturstyrd
    rättviseramp och en avslutande täckningsbevarande 2-persons-bytespolering. */
+import { QUICK_REST, EDGE_TOL, BLOCK_WEEKS, EVE_ROW, wgIndex, mulberry32 } from './constants.js';
+import { unitNeedsMid, tokenOfShift } from './model.js';
 
 function createUnitContext(m,uPersons,uGroups,warmSkel,stabW){
   const {N,WK,NB,K,nG,sh,nV,need,lock,lockG,canW,wkWork,allowG,allowV,home,blockT,loLen,loD,days,maxRow,maxWD,d0,d1}=m;
@@ -415,3 +417,5 @@ function runPhase2Search(ctx,iters,seed,opts){
     }
   }
 }
+
+export { createUnitContext, runPhase2Search };

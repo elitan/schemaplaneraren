@@ -3,6 +3,8 @@
    vilket gör det cykliska problemet till en exakt acyklisk kortaste-väg-DAG.
    Säkerställer laglig dygnsvila (11 h + inga korta vilor <14 h), 36 h kalenderveckovila,
    låsningar (inkl. framåtblick in i låsta pass), helgrytm och genomförbart antal arbetsdagar. */
+import { QUICK_REST, EVE_ROW, EDGE_TOL } from './constants.js';
+import { tokenOfShift } from './model.js';
 
 function buildDfa(maxR){
   const MR=Math.max(3,Math.min(7,maxR));
@@ -168,3 +170,5 @@ function runPhase1DP(ctx){
     }
   }
 }
+
+export { buildDfa, runPhase1DP };

@@ -24,16 +24,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Kontrollera att index.html är uppdaterad
-        run: node scripts/build.js --check
+          cache: npm
+      - name: Installera beroenden
+        run: npm ci
+      - name: Typecheck och lint
+        run: |
+          npm run typecheck
+          npm run lint
+      - name: Bygg appen
+        run: npm run build
       - name: Motorn (alla scenarier, hårda regler)
-        run: node tests/run.js --quick
+        run: npm run test:engine
       - name: Motorn (kvalitetsgränser)
-        run: node tests/run.js --gated --seeds=2
+        run: npm run test:gated
       - name: Rättvisa
-        run: node tests/fair.js --seeds=2
+        run: npm run test:fair
       - name: Gränssnittet
-        run: node tests/ui.js
+        run: npm run test:ui
         env:
           CHROME: /usr/bin/google-chrome
 
@@ -46,14 +53,18 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Bygg sidan
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installera beroenden och bygg
         run: |
-          mkdir -p _site
-          cp index.html _site/
-          touch _site/.nojekyll
+          npm ci
+          npm run build
+          touch dist/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4

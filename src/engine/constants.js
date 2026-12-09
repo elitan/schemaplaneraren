@@ -169,3 +169,11 @@ function normalize(S){
   balanceTeams(out.staff,out.locks,o.weeks);balanceLongOff(out.staff,out.locks,o.weeks,o.longOff);
   return out;
 }
+
+export {
+  DOW,DOWL,DAILY_REST,WEEKLY_REST,QUICK_REST,EVE_ROW,WEEK_MAX,EDGE_TOL,SUB_MIN,MAX_SHIFT,
+  breakFor,BLOCK_WEEKS,WEEK_OPTIONS,ACCENTS,RULES,LEND_LABEL,KINDS,kindOf,LATE,lateMin,
+  WG,wgIndex,balanceTeams,LO_PATS,LO_N,LO_LENS,loPat,loDays,balanceLongOff,DEFAULT_CURVE,W,
+  pad,hm,fmtHM,fmtShort,fmtDur,h1,fmtH,codeOf,parseCode,mulberry32,num,parseTime,cleanId,cp,
+  curveAt,blank,defaults,cleanCurve,normalize
+};

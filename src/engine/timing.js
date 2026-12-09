@@ -3,6 +3,9 @@
    Använder exakt 15-minuters subset-sum-DP per person och fyraveckorsperiod för att garantera
    0 minuters timavvikelse (även vid blandade deltider som 65 % och 85 % med 15-min-paritet),
    samtidigt som bemanningskurvan täcks och vilan alltid hålls laglig. */
+import { QUICK_REST, BLOCK_WEEKS, EDGE_TOL, WEEK_MAX, wgIndex } from './constants.js';
+import { setRaw, tokenOfShift } from './model.js';
+import { evalPerson, computeCohortTargets, evalBurden } from './fairness.js';
 
 function assignExactTimingsForUnit(m,uPersons,uGroups,skelKind,skelGrp,preservePrev){
   const {N,WK,NB,K,nG,sh,nV,need,lock,lockG,canW,home,blockT,days,pEdge,pAll}=m;
@@ -396,3 +399,5 @@ function polishFairnessUnit(m,uPersons){
     if(!any)break;
   }
 }
+
+export { assignExactTimingsForUnit, polishFairnessUnit };

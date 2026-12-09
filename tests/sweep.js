@@ -3,8 +3,13 @@
    Exempel:
      node tests/sweep.js --only=standard --seeds=4 '{}' '{"away":120}' '{"surplus":6,"shortWd":300}'
    Varje argument som är JSON är en uppsättning vikter som läggs ovanpå motorns standard. */
-'use strict';
-const {execFileSync}=require('child_process'),fs=require('fs'),os=require('os'),path=require('path');
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args=process.argv.slice(2);
 const pass=args.filter(a=>a.startsWith('--'));
 const sets=args.filter(a=>!a.startsWith('--'));if(!sets.length)sets.push('{}');
